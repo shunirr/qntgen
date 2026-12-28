@@ -1,0 +1,12 @@
+name: qntgen_formal_specs
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  qntgen_mbt:
+    path: ../packages/qntgen_mbt
+  test: ^1.31.0
