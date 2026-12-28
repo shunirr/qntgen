@@ -10,5 +10,4 @@ linter:
   rules:
     always_declare_return_types: true
     avoid_print: true
-    curly_braces_in_flow_control_structures: false
     prefer_single_quotes: true

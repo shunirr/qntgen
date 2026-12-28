@@ -4,15 +4,14 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 397985385f51e37925d23f6928a8dcdbcbf62cfadceefc77ac3ad78d29ab44ee
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class CounterState {
   const CounterState({required this.count});
   final BigInt count;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CounterState && other.count == this.count;
+      identical(this, other) || other is CounterState && other.count == count;
   @override
   int get hashCode => Object.hashAll([count]);
   @override
@@ -53,7 +52,7 @@ final class Applied extends CounterTransition {
   final CounterState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

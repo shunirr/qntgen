@@ -4,7 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: c5974ed49d72d4d5d01180aef5d7e36711cc40fe962f70bc961d12b5994606f1
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class TurnstileState {
   const TurnstileState({required this.locked, required this.coins});
@@ -13,9 +13,7 @@ final class TurnstileState {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is TurnstileState &&
-          other.locked == this.locked &&
-          other.coins == this.coins;
+      other is TurnstileState && other.locked == locked && other.coins == coins;
   @override
   int get hashCode => Object.hashAll([locked, coins]);
   @override
@@ -65,7 +63,7 @@ final class Applied extends TurnstileTransition {
   final TurnstileState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

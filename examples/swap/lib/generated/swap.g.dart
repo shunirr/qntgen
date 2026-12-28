@@ -4,7 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 8fc571e0bacf91612da533a57d407181a86314e44c07fc248395cb1a8f6d99ec
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class SwapState {
   const SwapState({required this.left, required this.right});
@@ -13,9 +13,7 @@ final class SwapState {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is SwapState &&
-          other.left == this.left &&
-          other.right == this.right;
+      other is SwapState && other.left == left && other.right == right;
   @override
   int get hashCode => Object.hashAll([left, right]);
   @override
@@ -42,7 +40,7 @@ final class BumpLeft extends SwapEvent {
   final BigInt delta;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is BumpLeft && other.delta == this.delta;
+      identical(this, other) || other is BumpLeft && other.delta == delta;
   @override
   int get hashCode => Object.hashAll([delta]);
   @override
@@ -58,7 +56,7 @@ final class Applied extends SwapTransition {
   final SwapState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

@@ -93,7 +93,7 @@ void main() {
         final file = File(p.join(project.path, 'lib/turnstile.g.dart'));
         final source = await file.readAsString();
         final guard = RegExp(
-          r'if \(!\([^\n]*state\.locked[^\n]*\)\) return const Rejected\(\);',
+          r'if \(!\([^\n]*state\.locked[^\n]*\)\)\s*\{\s*return const Rejected\(\);\s*\}',
         );
         if (!guard.hasMatch(source)) {
           throw StateError('Generated push guard was not found.');
@@ -101,7 +101,7 @@ void main() {
         await file.writeAsString(
           source.replaceFirst(
             guard,
-            'if (!(state.locked || !state.locked)) return const Rejected();',
+            'if (!(state.locked || !state.locked)) {\n          return const Rejected();\n        }',
           ),
         );
       },

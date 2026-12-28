@@ -4,7 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
   const QuintUnit();
@@ -35,7 +35,7 @@ final class InFlight extends Phase {
   final BigInt value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is InFlight && other.value == this.value;
+      identical(this, other) || other is InFlight && other.value == value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -47,7 +47,7 @@ final class Completed extends Phase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Completed && other.value == this.value;
+      identical(this, other) || other is Completed && other.value == value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -59,7 +59,7 @@ final class Failed extends Phase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Failed && other.value == this.value;
+      identical(this, other) || other is Failed && other.value == value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -81,10 +81,10 @@ final class AsyncRequestState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AsyncRequestState &&
-          other.phase == this.phase &&
-          other.nextGen == this.nextGen &&
-          other.activeGen == this.activeGen &&
-          other.lastResponse == this.lastResponse;
+          other.phase == phase &&
+          other.nextGen == nextGen &&
+          other.activeGen == activeGen &&
+          other.lastResponse == lastResponse;
   @override
   int get hashCode => Object.hashAll([phase, nextGen, activeGen, lastResponse]);
   @override
@@ -114,9 +114,7 @@ final class ReceiveSuccess extends AsyncRequestEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReceiveSuccess &&
-          other.gen == this.gen &&
-          other.body == this.body;
+      other is ReceiveSuccess && other.gen == gen && other.body == body;
   @override
   int get hashCode => Object.hashAll([gen, body]);
   @override
@@ -130,7 +128,7 @@ final class ReceiveFailure extends AsyncRequestEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReceiveFailure && other.gen == this.gen && other.err == this.err;
+      other is ReceiveFailure && other.gen == gen && other.err == err;
   @override
   int get hashCode => Object.hashAll([gen, err]);
   @override
@@ -156,7 +154,7 @@ final class Applied extends AsyncRequestTransition {
   final AsyncRequestState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

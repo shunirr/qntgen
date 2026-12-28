@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 51041fec1811d180ad7d34893ab60b068de937e7a3e9d1156a0995f0a000165f
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
   const QuintUnit();
@@ -221,14 +222,15 @@ final class MbtCampaignMachine {
   );
   MbtCampaignTransition reduce(MbtCampaignState state, MbtCampaignEvent event) {
     switch (event) {
-      case StartCampaign(:final nTraces):
+      case StartCampaign(nTraces: final _p0):
         if (!(((state.status == const CampaignIdle()) &&
-            (nTraces > BigInt.zero))))
+            (_p0 > BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status: const CampaignRunning(),
-            tracesTotal: nTraces,
+            tracesTotal: _p0,
             tracesCompleted: BigInt.zero,
             inTrace: false,
             stepsReplayed: BigInt.zero,
@@ -238,8 +240,9 @@ final class MbtCampaignMachine {
       case BeginTrace():
         if (!((((state.status == const CampaignRunning()) &&
                 !(state.inTrace)) &&
-            (state.tracesCompleted < state.tracesTotal))))
+            (state.tracesCompleted < state.tracesTotal)))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status: state.status,
@@ -251,8 +254,9 @@ final class MbtCampaignMachine {
           ),
         );
       case RecordStepApplied():
-        if (!(((state.status == const CampaignRunning()) && state.inTrace)))
+        if (!(((state.status == const CampaignRunning()) && state.inTrace))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status: state.status,
@@ -264,8 +268,9 @@ final class MbtCampaignMachine {
           ),
         );
       case RecordMismatch():
-        if (!(((state.status == const CampaignRunning()) && state.inTrace)))
+        if (!(((state.status == const CampaignRunning()) && state.inTrace))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status: state.status,
@@ -277,8 +282,9 @@ final class MbtCampaignMachine {
           ),
         );
       case FinishTrace():
-        if (!(((state.status == const CampaignRunning()) && state.inTrace)))
+        if (!(((state.status == const CampaignRunning()) && state.inTrace))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status: state.status,
@@ -289,16 +295,20 @@ final class MbtCampaignMachine {
             mismatches: state.mismatches,
           ),
         );
-      case FinalizeCampaign(:final hasCoverageGaps, :final requireSteps):
+      case FinalizeCampaign(
+        hasCoverageGaps: final _p0,
+        requireSteps: final _p1,
+      ):
         if (!((((state.status == const CampaignRunning()) &&
                 !(state.inTrace)) &&
-            (state.tracesCompleted == state.tracesTotal))))
+            (state.tracesCompleted == state.tracesTotal)))) {
           return const Rejected();
+        }
         return Applied(
           MbtCampaignState(
             status:
-                ((((state.mismatches == BigInt.zero) && !(hasCoverageGaps)) &&
-                    (!(requireSteps) || (state.stepsReplayed > BigInt.zero)))
+                ((((state.mismatches == BigInt.zero) && !(_p0)) &&
+                    (!(_p1) || (state.stepsReplayed > BigInt.zero)))
                 ? const CampaignPassed()
                 : const CampaignFailed()),
             tracesTotal: state.tracesTotal,

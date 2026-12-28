@@ -17,11 +17,11 @@ fi
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "==> 1. Frontend typecheck & unit/negative tests"
+echo "==> 1. Frontend typecheck & unit/PBT/regression tests"
 pnpm --filter qntgen typecheck
 pnpm --filter qntgen test
 
-echo "==> 2. qntgen_mbt analyze, format check & tests"
+echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted MbtCampaignMachine)"
 (
   cd "$REPO_ROOT/packages/qntgen_mbt"
   run_dart pub get
@@ -30,7 +30,7 @@ echo "==> 2. qntgen_mbt analyze, format check & tests"
   run_dart test
 )
 
-echo "==> 3. qntgen_dart analyze, format check & tests"
+echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
 (
   cd "$REPO_ROOT/packages/qntgen_dart"
   run_dart pub get
@@ -38,6 +38,44 @@ echo "==> 3. qntgen_dart analyze, format check & tests"
   run_dart format --output=none --set-exit-if-changed .
   run_dart test
 )
+
+echo "==> 4. Formal specs & self-hosting verification"
+pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --out "$TMP_DIR/mbt_replay_protocol.ir.json"
+(
+  cd "$REPO_ROOT/specs"
+  run_dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
+    --ir "$TMP_DIR/mbt_replay_protocol.ir.json" \
+    --out "$TMP_DIR/specs-gen/lib/generated" \
+    --test-out "$TMP_DIR/specs-gen/test/generated" \
+    --package-name qntgen_formal_specs
+)
+diff -ru "$REPO_ROOT/specs/lib/generated" "$TMP_DIR/specs-gen/lib/generated"
+diff -ru "$REPO_ROOT/specs/test/generated" "$TMP_DIR/specs-gen/test/generated"
+
+TRACE_DIR_SPEC="$TMP_DIR/traces-mbt-replay-protocol"
+mkdir -p "$TRACE_DIR_SPEC"
+pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --mbt \
+  --seed=0x42 --max-steps=30 --n-traces=20 --max-samples=200 \
+  --out-itf="$TRACE_DIR_SPEC/mbt_replay_protocol_{seq}.itf.json"
+(
+  cd "$REPO_ROOT/specs"
+  run_dart pub get
+  run_dart analyze
+  run_dart format --output=none --set-exit-if-changed .
+  QUINT_MBT_TRACE_DIR="$TRACE_DIR_SPEC" run_dart test
+)
+
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_campaign.qnt" --main mbt_campaign --out "$TMP_DIR/mbt_campaign.ir.json"
+(
+  cd "$REPO_ROOT/packages/qntgen_mbt"
+  run_dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
+    --ir "$TMP_DIR/mbt_campaign.ir.json" \
+    --out "$TMP_DIR/selfhost-gen"
+)
+diff -u "$REPO_ROOT/packages/qntgen_mbt/lib/src/generated/mbt_campaign.g.dart" "$TMP_DIR/selfhost-gen/mbt_campaign.g.dart"
 
 EXAMPLES=(
   counter
@@ -48,7 +86,7 @@ EXAMPLES=(
 )
 
 for ex in "${EXAMPLES[@]}"; do
-  echo "==> 4. Example E2E: $ex"
+  echo "==> 5. Example E2E: $ex"
   SPEC_REL="examples/$ex/specs/$ex.qnt"
   SPEC_ABS="$REPO_ROOT/$SPEC_REL"
   EX_DIR="$REPO_ROOT/examples/$ex"
@@ -100,7 +138,7 @@ for ex in "${EXAMPLES[@]}"; do
 done
 
 if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
-  echo "==> 5. Conformance tests"
+  echo "==> 6. Conformance tests"
   (
     cd "$REPO_ROOT/tests/conformance"
     run_dart pub get
@@ -111,7 +149,7 @@ if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
 fi
 
 if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
-  echo "==> 6. Mutation negative control tests"
+  echo "==> 7. Generated-code mutation negative control tests"
   (
     cd "$REPO_ROOT/tests/mutation"
     run_dart pub get
@@ -121,4 +159,7 @@ if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
   )
 fi
 
-echo "==> All E2E conformance and verification checks passed!"
+echo "==> 8. Source-level mutation testing (qntgen, qntgen_dart, qntgen_mbt)"
+node "$REPO_ROOT/scripts/mutation_test.mjs"
+
+echo "==> All E2E conformance, formal verification, PBT, and mutation checks passed!"

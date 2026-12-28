@@ -4,7 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: fd571cf681936095c7b566149ce09ba240e9cba8422d33fa906bd94c565b40b6
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class ParameterizedCounterState {
   const ParameterizedCounterState({
@@ -17,8 +17,8 @@ final class ParameterizedCounterState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ParameterizedCounterState &&
-          other.total == this.total &&
-          other.lastDelta == this.lastDelta;
+          other.total == total &&
+          other.lastDelta == lastDelta;
   @override
   int get hashCode => Object.hashAll([total, lastDelta]);
   @override
@@ -35,7 +35,7 @@ final class AddAmount extends ParameterizedCounterEvent {
   final BigInt delta;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AddAmount && other.delta == this.delta;
+      identical(this, other) || other is AddAmount && other.delta == delta;
   @override
   int get hashCode => Object.hashAll([delta]);
   @override
@@ -61,7 +61,7 @@ final class Applied extends ParameterizedCounterTransition {
   final ParameterizedCounterState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

@@ -4,7 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 40d25beb808a0a53852aa4e04c14ea9185a147033b6ae9503090b4b741dfd2d5
-// ignore_for_file: dead_code
+// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
   const QuintUnit();
@@ -55,7 +55,7 @@ final class Failed extends CampaignPhase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Failed && other.value == this.value;
+      identical(this, other) || other is Failed && other.value == value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -125,10 +125,10 @@ final class StepObservation {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StepObservation &&
-          other.oracleAccepted == this.oracleAccepted &&
-          other.guardHolds == this.guardHolds &&
-          other.implDelta == this.implDelta &&
-          other.oracleDelta == this.oracleDelta;
+          other.oracleAccepted == oracleAccepted &&
+          other.guardHolds == guardHolds &&
+          other.implDelta == implDelta &&
+          other.oracleDelta == oracleDelta;
   @override
   int get hashCode =>
       Object.hashAll([oracleAccepted, guardHolds, implDelta, oracleDelta]);
@@ -192,16 +192,16 @@ final class MbtReplayProtocolState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MbtReplayProtocolState &&
-          other.phase == this.phase &&
-          other.tracesRemaining == this.tracesRemaining &&
-          other.stepsReplayed == this.stepsReplayed &&
-          other.currentStepIndex == this.currentStepIndex &&
-          other.mismatches == this.mismatches &&
-          other.coveredIncrement == this.coveredIncrement &&
-          other.coveredReset == this.coveredReset &&
-          other.lastOutcome == this.lastOutcome &&
-          other.oracleCount == this.oracleCount &&
-          other.implCount == this.implCount;
+          other.phase == phase &&
+          other.tracesRemaining == tracesRemaining &&
+          other.stepsReplayed == stepsReplayed &&
+          other.currentStepIndex == currentStepIndex &&
+          other.mismatches == mismatches &&
+          other.coveredIncrement == coveredIncrement &&
+          other.coveredReset == coveredReset &&
+          other.lastOutcome == lastOutcome &&
+          other.oracleCount == oracleCount &&
+          other.implCount == implCount;
   @override
   int get hashCode => Object.hashAll([
     phase,
@@ -230,7 +230,7 @@ final class BeginCampaign extends MbtReplayProtocolEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is BeginCampaign && other.nTraces == this.nTraces;
+      other is BeginCampaign && other.nTraces == nTraces;
   @override
   int get hashCode => Object.hashAll([nTraces]);
   @override
@@ -243,7 +243,7 @@ final class InitTrace extends MbtReplayProtocolEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is InitTrace && other.initMatches == this.initMatches;
+      other is InitTrace && other.initMatches == initMatches;
   @override
   int get hashCode => Object.hashAll([initMatches]);
   @override
@@ -265,10 +265,10 @@ final class ReplayStep extends MbtReplayProtocolEvent {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ReplayStep &&
-          other.oracleAccepted == this.oracleAccepted &&
-          other.guardHolds == this.guardHolds &&
-          other.implDelta == this.implDelta &&
-          other.oracleDelta == this.oracleDelta;
+          other.oracleAccepted == oracleAccepted &&
+          other.guardHolds == guardHolds &&
+          other.implDelta == implDelta &&
+          other.oracleDelta == oracleDelta;
   @override
   int get hashCode =>
       Object.hashAll([oracleAccepted, guardHolds, implDelta, oracleDelta]);
@@ -308,7 +308,7 @@ final class Applied extends MbtReplayProtocolTransition {
   final MbtReplayProtocolState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == this.state;
+      identical(this, other) || other is Applied && other.state == state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

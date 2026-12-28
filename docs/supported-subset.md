@@ -56,7 +56,7 @@ forward-cycling definitions are rejected with `E_RECURSIVE_DEF` / `E_CYCLE`.
 | `action name(p: T, ...): bool = all { guard, x' = e, ... }` | Named action with typed parameters. The guard is a boolean expression evaluated against the pre-state; `false` yields **Rejected** and skips all update evaluation. |
 | Simultaneous updates | Every action assigns **every** state variable exactly once (`E_MISSING_UPDATE` / `E_DUPLICATE_UPDATE`); keep a field unchanged explicitly with `x' = x`. All right-hand sides are evaluated against the same pre-state and the new state is applied atomically. |
 | `action step = any { a, b, ... }` | Event dispatch: exactly one named action per step. Branch actions must be named (`E_ANONYMOUS_STEP_ACTION`); nesting `any` inside `any` is rejected (`E_NESTED_ANY`). |
-| `nondet d = oneOf(Set(...))` | Finite input binding passed as the action parameter. The choice domain must be a literal finite `Set` (`E_UNSUPPORTED_NONDET`, `E_AMBIGUOUS_NONDET`). Place the `nondet` binding **inside each `any` branch** that uses it so Quint records picks only for the chosen action. |
+| `nondet d = oneOf(Set(...))` | Finite input binding passed as the action parameter. The choice domain must be a literal finite `Set` of scalar literals (`int`, `bool`, `str`, `unit`), named records, or variant constructors (`E_UNSUPPORTED_NONDET`, `E_AMBIGUOUS_NONDET`). Place the `nondet` binding **inside each `any` branch** that uses it so Quint records picks only for the chosen action. |
 
 Entrypoints default to `init` and `step`; both can be renamed per compile with
 `qntgen compile --init <name> --step <name>`.
