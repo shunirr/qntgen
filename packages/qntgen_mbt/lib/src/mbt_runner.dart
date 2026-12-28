@@ -21,6 +21,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'generated/mbt_campaign.g.dart';
 import 'itf_decoder.dart';
 import 'itf_value.dart';
 import 'mbt_report.dart';
@@ -115,11 +116,22 @@ final class MbtRunner {
 
     final mismatches = <MbtMismatch>[];
     final actionCounts = <String, int>{};
-    var stepsReplayed = 0;
+    const campaignMachine = MbtCampaignMachine();
+    var campaignState = _reduceCampaign(
+      campaignMachine,
+      campaignMachine.initial(),
+      StartCampaign(nTraces: BigInt.from(traces.length)),
+    );
 
     for (final named in traces) {
       final trace = named.trace;
       final effectiveSeed = trace.seed ?? seed;
+      campaignState = _reduceCampaign(
+        campaignMachine,
+        campaignState,
+        const BeginTrace(),
+      );
+      final mismatchesBeforeTrace = mismatches.length;
 
       if (trace.states.isEmpty) {
         mismatches.add(
@@ -134,6 +146,11 @@ final class MbtRunner {
             actual: 'trace has no states',
             seed: effectiveSeed,
           ),
+        );
+        campaignState = _reduceCampaign(
+          campaignMachine,
+          campaignState,
+          const RecordMismatch(),
         );
         continue;
       }
@@ -223,7 +240,11 @@ final class MbtRunner {
                   mismatches.add(mismatch);
                   traceOk = false;
                 } else {
-                  stepsReplayed++;
+                  campaignState = _reduceCampaign(
+                    campaignMachine,
+                    campaignState,
+                    const RecordStepApplied(),
+                  );
                   actual = nextState;
                 }
               case ReplayRejected<S>():
@@ -281,6 +302,13 @@ final class MbtRunner {
           }
         }
       }
+      campaignState = _reduceCampaign(
+        campaignMachine,
+        campaignState,
+        mismatches.length > mismatchesBeforeTrace
+            ? const RecordMismatch()
+            : const FinishTrace(),
+      );
     }
 
     final missingActions = <String>[];
@@ -292,7 +320,25 @@ final class MbtRunner {
       }
       missingActions.sort();
     }
+    final stepsReplayed = campaignState.stepsReplayed.toInt();
     final stepsRequiredButNone = requireSteps && stepsReplayed == 0;
+    campaignState = _reduceCampaign(
+      campaignMachine,
+      campaignState,
+      FinalizeCampaign(
+        hasCoverageGaps: missingActions.isNotEmpty,
+        requireSteps: requireSteps,
+      ),
+    );
+    final campaignPassed = campaignState.status is CampaignPassed;
+    final summaryOk =
+        mismatches.isEmpty && missingActions.isEmpty && !stepsRequiredButNone;
+    if (campaignPassed != summaryOk ||
+        campaignState.mismatches != BigInt.from(mismatches.length)) {
+      throw StateError(
+        'MbtCampaignMachine state $campaignState disagrees with the summary',
+      );
+    }
 
     return MbtRunSummary(
       tracesRun: traces.length,
@@ -351,6 +397,20 @@ MbtRunSummary expectMbtConformanceInDirectory<S, E>(
     throw MbtFailureException(summary.format());
   }
   return summary;
+}
+
+/// Applies a campaign event through the Quint-generated state machine.
+MbtCampaignState _reduceCampaign(
+  MbtCampaignMachine machine,
+  MbtCampaignState state,
+  MbtCampaignEvent event,
+) {
+  switch (machine.reduce(state, event)) {
+    case Applied(state: final next):
+      return next;
+    case Rejected():
+      throw StateError('MbtCampaignMachine rejected $event in state $state');
+  }
 }
 
 /// Extracts the `Some` picks; `None` picks never become event inputs.
