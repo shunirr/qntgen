@@ -169,6 +169,63 @@ test("rejects missing state field update in an action", () => {
   assert.match(error.message, /y/);
 });
 
+test("lowerQuintJson rejects a missing update without validateIr", () => {
+  const document = readFixtureCompileLossless("counter.compile.json");
+  const increment = findDeclaration(document, "increment");
+  assert.ok(increment);
+  const originalExpression = increment.expr;
+  increment.expr = {
+    id: originalExpression.id,
+    kind: "app",
+    opcode: "actionAll",
+    args: [],
+  };
+
+  assertCompileError(
+    () =>
+      lowerQuintJson(document, {
+        module: "counter",
+        projectRoot: repoRoot,
+        sourcePath: fixturePath("counter.qnt"),
+        quintVersion: "0.35.1",
+      }),
+    "E_MISSING_UPDATE",
+  );
+});
+
+test("lowers finite nested variant and record nondeterministic choices", () => {
+  const ir = compileTemp(
+    `module nestedchoices {
+  type Choice = Idle | Amount(int)
+  type Entry = { choice: Choice, note: str }
+  var entry: Entry
+
+  action init = entry' = Rec("choice", Idle, "note", "init")
+  action chooseEntry(c: Choice, recordValue: Entry): bool = entry' = recordValue
+  action reset = entry' = Rec("choice", Idle, "note", "reset")
+  action step = any {
+    {
+      nondet c = oneOf(Set(Idle, Amount(1), Amount(-2)))
+      nondet chosenEntry = oneOf(Set(
+        Rec("choice", Idle, "note", "first"),
+        Rec("choice", Amount(3), "note", "second"),
+      ))
+      chooseEntry(c, chosenEntry)
+    },
+    reset,
+  }
+}
+`,
+    "nestedchoices",
+  );
+  const choose = ir.actions.find((action) => action.id === "chooseEntry");
+  assert.ok(choose);
+  assert.deepEqual(choose.trace.inputs, [
+    { parameterId: "c", nondetKey: "c" },
+    { parameterId: "recordValue", nondetKey: "chosenEntry" },
+  ]);
+});
+
 test("rejects duplicate field update (Quint compile and lowering)", () => {
   // Quint itself diagnoses duplicate updates during compilation.
   expectTempFailure(
