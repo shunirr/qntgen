@@ -29,24 +29,30 @@ final class AsyncRequestReplayDriver
       case 'receiveSuccess':
         return ReceiveSuccess(
           gen: (() {
-            if (action.requirePick('g') case ItfInt(:final value)) return value;
+            if (action.requirePick('g') case ItfInt(:final value)) {
+              return value;
+            }
             throw MbtProtocolException('Expected integer.');
           })(),
           body: (() {
-            if (action.requirePick('b') case ItfString(:final value))
+            if (action.requirePick('b') case ItfString(:final value)) {
               return value;
+            }
             throw MbtProtocolException('Expected string.');
           })(),
         );
       case 'receiveFailure':
         return ReceiveFailure(
           gen: (() {
-            if (action.requirePick('g') case ItfInt(:final value)) return value;
+            if (action.requirePick('g') case ItfInt(:final value)) {
+              return value;
+            }
             throw MbtProtocolException('Expected integer.');
           })(),
           err: (() {
-            if (action.requirePick('e') case ItfString(:final value))
+            if (action.requirePick('e') case ItfString(:final value)) {
               return value;
+            }
             throw MbtProtocolException('Expected string.');
           })(),
         );

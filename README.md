@@ -55,10 +55,10 @@ Step by step, using the `examples/counter` specification (see [`docs/usage.md`](
 ```sh
 # 1) Type-check and subset-check the spec (writes nothing):
 pnpm --filter quint-codegen build
-node packages/frontend-quint/dist/cli/index.js check examples/counter/counter.qnt --main counter
+node packages/frontend-quint/dist/cli/index.js check examples/counter/specs/counter.qnt --main counter
 
 # 2) Lower the spec to Portable Model IR:
-node packages/frontend-quint/dist/cli/index.js compile examples/counter/counter.qnt \
+node packages/frontend-quint/dist/cli/index.js compile examples/counter/specs/counter.qnt \
   --main counter --out build/counter.ir.json
 
 # 3) Generate production Dart + the MBT harness:
@@ -71,7 +71,7 @@ fvm dart run quint_codegen:generate \
 # 4) Generate the expected behavior with the OFFICIAL Quint CLI (the oracle):
 cd ../..
 mkdir -p build/traces
-pnpm exec quint run examples/counter/counter.qnt --main counter --mbt \
+pnpm exec quint run examples/counter/specs/counter.qnt --main counter --mbt \
   --seed=0x42 --max-steps=30 --n-traces=10 --max-samples=10 \
   --out-itf=build/traces/counter_{seq}.itf.json
 

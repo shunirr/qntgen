@@ -2,7 +2,7 @@
 
 This guide walks through the full quint-codegen v0.1.0 workflow with real,
 implemented commands. All examples use the `examples/counter` specification
-(`examples/counter/counter.qnt`); `bash scripts/e2e.sh` runs the same flow
+(`examples/counter/specs/counter.qnt`); `bash scripts/e2e.sh` runs the same flow
 end to end for every example in one command.
 
 ## Prerequisites
@@ -32,7 +32,7 @@ Before codegen, make sure the specification type-checks and its invariants
 hold under simulation with the official CLI:
 
 ```sh
-pnpm exec quint run examples/counter/counter.qnt --main counter --max-steps=30
+pnpm exec quint run examples/counter/specs/counter.qnt --main counter --max-steps=30
 ```
 
 Invariants and temporal properties are verified **here**, with Quint — they are
@@ -42,7 +42,7 @@ not compiled into the generated implementation.
 
 ```sh
 node packages/frontend-quint/dist/cli/index.js check \
-  examples/counter/counter.qnt --main counter
+  examples/counter/specs/counter.qnt --main counter
 ```
 
 `check` runs the official Quint compiler, then applies the subset and semantic
@@ -58,7 +58,7 @@ flags:
 
 ```sh
 node packages/frontend-quint/dist/cli/index.js compile \
-  examples/counter/counter.qnt --main counter --out build/counter.ir.json
+  examples/counter/specs/counter.qnt --main counter --out build/counter.ir.json
 ```
 
 `compile` accepts the same `--main`/`--init`/`--step` flags plus the required
@@ -73,7 +73,7 @@ node packages/frontend-quint/dist/cli/index.js compile \
     "quintVersion": "0.35.1",
     "generatorVersion": "0.1.0",
     "fingerprint": "<64 lowercase hex chars: SHA-256 of the versioned inputs and source bytes>",
-    "mainFile": "examples/counter/counter.qnt"
+    "mainFile": "examples/counter/specs/counter.qnt"
   },
   "state": [ ... ],
   "initial": [ ... ],
@@ -134,7 +134,7 @@ IR or the generated code:
 
 ```sh
 mkdir -p build/traces
-pnpm exec quint run examples/counter/counter.qnt --main counter --mbt \
+pnpm exec quint run examples/counter/specs/counter.qnt --main counter --mbt \
   --seed=0x42 --max-steps=30 --n-traces=10 --max-samples=10 \
   --out-itf=build/traces/counter_{seq}.itf.json
 ```

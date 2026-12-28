@@ -24,7 +24,9 @@ final class ParameterizedCounterReplayDriver
       case 'addAmount':
         return AddAmount(
           delta: (() {
-            if (action.requirePick('d') case ItfInt(:final value)) return value;
+            if (action.requirePick('d') case ItfInt(:final value)) {
+              return value;
+            }
             throw MbtProtocolException('Expected integer.');
           })(),
         );

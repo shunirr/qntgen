@@ -23,7 +23,9 @@ final class SwapReplayDriver implements ReplayDriver<SwapState, SwapEvent> {
       case 'bumpLeft':
         return BumpLeft(
           delta: (() {
-            if (action.requirePick('d') case ItfInt(:final value)) return value;
+            if (action.requirePick('d') case ItfInt(:final value)) {
+              return value;
+            }
             throw MbtProtocolException('Expected integer.');
           })(),
         );

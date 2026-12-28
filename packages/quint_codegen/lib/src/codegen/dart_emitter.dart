@@ -625,9 +625,9 @@ void main() {
                   "!fields.containsKey('${_escapeDart(_text(field['name']))}')",
             ),
           ];
-          code.write('if (${invalidFields.join(' || ')}) ');
+          code.write('if (${invalidFields.join(' || ')}) { ');
           code.write(
-            'throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); ',
+            'throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); } ',
           );
           code.write('return ${names.typeClasses[typeId]}(');
           code.write(
@@ -652,7 +652,7 @@ void main() {
           final caseName = names.variantCase(typeId, tag);
           final payload = _object(variantCase['payload']);
           final decoded = payload['kind'] == 'unit'
-              ? '(() { if (value is! ItfUnit) throw MbtProtocolException(\'Expected unit.\'); return const $caseName(); })()'
+              ? '(() { if (value is! ItfUnit) { throw MbtProtocolException(\'Expected unit.\'); } return const $caseName(); })()'
               : '${caseName}(${_decode(payload, 'value', ir, names)})';
           code.write("'${_escapeDart(tag)}' => $decoded, ");
         }
@@ -668,7 +668,7 @@ void main() {
   }
 
   String _decodePrimitive(String value, String variant, String dartType) =>
-      '(() { if ($value case $variant(:final value)) return value; throw MbtProtocolException(\'Expected $dartType.\'); })()';
+      '(() { if ($value case $variant(:final value)) { return value; } throw MbtProtocolException(\'Expected $dartType.\'); })()';
 
   String _decodeInt(String value) =>
       _decodePrimitive(value, 'ItfInt', 'integer');
@@ -678,7 +678,7 @@ void main() {
       _decodePrimitive(value, 'ItfString', 'string');
 
   String _decodeUnit(String value) =>
-      '(() { if ($value case ItfUnit()) return const QuintUnit(); throw MbtProtocolException(\'Expected unit.\'); })()';
+      '(() { if ($value case ItfUnit()) { return const QuintUnit(); } throw MbtProtocolException(\'Expected unit.\'); })()';
 
   String _encode(
     IrObject type,
