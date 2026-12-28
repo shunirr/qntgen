@@ -1,0 +1,162 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/args.dart';
+import 'package:path/path.dart' as path;
+import 'package:quint_codegen/quint_codegen.dart';
+
+Future<void> main(List<String> arguments) async {
+  final parser = ArgParser()
+    ..addOption('ir', help: 'Portable Model IR JSON input path.')
+    ..addOption('out', help: 'Output directory for production Dart code.')
+    ..addOption(
+      'test-out',
+      help: 'Optional output directory for MBT harness files.',
+    )
+    ..addOption(
+      'package-name',
+      help: 'Dart package name for generated imports.',
+    )
+    ..addFlag(
+      'allow-uncovered',
+      negatable: false,
+      help: 'Allow MBT runs that do not cover every generated action.',
+    );
+
+  try {
+    final options = parser.parse(arguments);
+    final irPath = options['ir'] as String?;
+    final outputPath = options['out'] as String?;
+    if (irPath == null ||
+        irPath.isEmpty ||
+        outputPath == null ||
+        outputPath.isEmpty) {
+      stderr.writeln(
+        'Usage: dart run quint_codegen:generate --ir <path> --out <dir> '
+        '[--test-out <dir>] [--package-name <name>] [--allow-uncovered]',
+      );
+      exitCode = 64;
+      return;
+    }
+
+    final ir = const IrLoader().loadFile(irPath);
+    final testPath = options['test-out'] as String?;
+    final includeMbt = testPath != null && testPath.isNotEmpty;
+    final outputDirectory = path.normalize(path.absolute(outputPath));
+    final testDirectory = includeMbt
+        ? path.normalize(path.absolute(testPath))
+        : null;
+    final packageName = options['package-name'] as String?;
+    final packageImport = includeMbt
+        ? _productionImport(
+            outputDirectory,
+            testDirectory!,
+            packageName,
+            _moduleFileName(ir),
+          )
+        : null;
+    final generated = const QuintDartGenerator().generate(
+      ir,
+      includeMbt: includeMbt,
+      productionImport: packageImport,
+      allowUncovered: options['allow-uncovered'] as bool,
+    );
+
+    final destinations = <String, String>{};
+    for (final entry in generated.entries) {
+      final targetDirectory =
+          entry.key.endsWith('.g.dart') && !entry.key.endsWith('.mbt.g.dart')
+          ? outputDirectory
+          : testDirectory!;
+      destinations[path.join(targetDirectory, entry.key)] = entry.value;
+    }
+    await _writeAtomically(destinations);
+  } on IrValidationException catch (error) {
+    stderr.writeln(
+      jsonEncode({
+        'error': 'ir_validation',
+        'code': error.code,
+        'path': error.path,
+        'message': error.message,
+      }),
+    );
+    exitCode = 2;
+  } on IdentifierCollisionException catch (error) {
+    stderr.writeln(
+      jsonEncode({
+        'error': 'identifier_collision',
+        'scope': error.scope,
+        'identifier': error.identifier,
+        'first': error.firstOriginal,
+        'second': error.secondOriginal,
+        'message': error.toString(),
+      }),
+    );
+    exitCode = 2;
+  } on FormatException catch (error) {
+    stderr.writeln('Invalid command line: ${error.message}');
+    exitCode = 64;
+  } on FileSystemException catch (error) {
+    stderr.writeln('File error: ${error.message}');
+    exitCode = 1;
+  } catch (error) {
+    stderr.writeln('Generation failed: $error');
+    exitCode = 1;
+  }
+}
+
+String _moduleFileName(IrObject ir) =>
+    '${const IdentifierSanitizer().snakeName(ir['module'] as String)}.g.dart';
+
+String _productionImport(
+  String outputDirectory,
+  String testDirectory,
+  String? packageName,
+  String fileName,
+) {
+  if (packageName != null && packageName.isNotEmpty) {
+    if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(packageName)) {
+      throw const FormatException(
+        '--package-name must be a Dart package identifier.',
+      );
+    }
+    final relativeToCurrent = path.relative(outputDirectory);
+    final parts = path.split(relativeToCurrent);
+    final libIndex = parts.indexOf('lib');
+    final packagePath = libIndex >= 0
+        ? path.joinAll(parts.skip(libIndex + 1))
+        : path.basename(outputDirectory);
+    return 'package:$packageName/${path.posix.join(packagePath, fileName)}';
+  }
+  return path.posix.join(
+    path.posix.relative(
+      path.normalize(outputDirectory),
+      from: path.normalize(testDirectory),
+    ),
+    fileName,
+  );
+}
+
+Future<void> _writeAtomically(Map<String, String> outputs) async {
+  final staged = <String, String>{};
+  var index = 0;
+  try {
+    for (final entry in outputs.entries) {
+      final destination = path.normalize(path.absolute(entry.key));
+      await Directory(path.dirname(destination)).create(recursive: true);
+      final temporary = '$destination.tmp-${pid}-${index++}';
+      await File(
+        temporary,
+      ).writeAsString(entry.value, encoding: utf8, flush: true);
+      staged[destination] = temporary;
+    }
+    for (final entry in staged.entries) {
+      await File(entry.value).rename(entry.key);
+    }
+  } finally {
+    for (final temporary in staged.values) {
+      final file = File(temporary);
+      if (await file.exists()) await file.delete();
+    }
+  }
+}
