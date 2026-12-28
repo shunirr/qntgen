@@ -132,9 +132,20 @@ void main() {
     });
 
     test('rejects raw JSON numbers', () {
-      expect(() => ItfValue.fromJson(3), throwsA(isA<ItfDecodeException>()));
-      expect(() => ItfValue.fromJson(-7), throwsA(isA<ItfDecodeException>()));
-      expect(() => ItfValue.fromJson(3.5), throwsA(isA<ItfDecodeException>()));
+      final rawNumbers = <Object?>[3, -7, 3.5];
+      for (final raw in rawNumbers) {
+        expect(
+          () => ItfValue.fromJson(raw),
+          throwsA(
+            isA<ItfDecodeException>().having(
+              (error) => error.message,
+              'message',
+              contains('raw JSON number'),
+            ),
+          ),
+          reason: '$raw must be rejected as a raw JSON number',
+        );
+      }
       // A raw number where "#bigint" is expected is malformed metadata.
       expect(
         () => ItfValue.fromJson({'#bigint': 123}),
