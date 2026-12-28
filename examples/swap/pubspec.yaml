@@ -1,0 +1,13 @@
+name: swap_example
+description: Simultaneous-update swap example model and generated Dart implementation.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  quint_mbt:
+    path: ../../packages/quint_mbt
+  test: ^1.31.0

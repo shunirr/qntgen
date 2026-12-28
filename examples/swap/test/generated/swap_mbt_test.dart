@@ -1,0 +1,31 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND.
+// mainFile: examples/swap/specs/swap.qnt
+// quintVersion: 0.35.1
+// irVersion: 0.1
+// generatorVersion: 0.1.0
+// fingerprint: 8fc571e0bacf91612da533a57d407181a86314e44c07fc248395cb1a8f6d99ec
+import 'dart:io';
+
+import 'package:quint_mbt/quint_mbt.dart';
+import 'package:test/test.dart';
+import './swap.mbt.g.dart';
+
+void main() {
+  test('swap MBT conformance', () {
+    final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
+    if (traceDirectory == null || traceDirectory.trim().isEmpty) {
+      throw StateError(
+        'QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.',
+      );
+    }
+    final allowUncovered =
+        false || Platform.environment['QUINT_MBT_ALLOW_UNCOVERED'] == 'true';
+    expectMbtConformanceInDirectory(
+      Directory(traceDirectory),
+      const SwapReplayDriver(),
+      expectedActions: const {'swapValues', 'bumpLeft'},
+      requireCoverage: !allowUncovered,
+      requireSteps: true,
+    );
+  });
+}
