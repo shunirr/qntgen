@@ -19,7 +19,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && chmod +x dist/cli/index.js",
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs');if(fs.existsSync('../../ir/schema.json')){fs.mkdirSync('dist/ir',{recursive:true});fs.copyFileSync('../../ir/schema.json','dist/ir/schema.json');}\" && chmod +x dist/cli/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test test/*.test.js"
   },
