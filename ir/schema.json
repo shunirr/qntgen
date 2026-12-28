@@ -1,0 +1,858 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Portable Model IR 0.1",
+  "type": "object",
+  "properties": {
+    "irVersion": {
+      "const": "0.1"
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "quintVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generatorVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "mainFile": {
+          "type": "string",
+          "pattern": "^(?![A-Za-z]:)(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/\\\\:\\x00-\\x1f]+(?:/[^/\\\\:\\x00-\\x1f]+)*$"
+        }
+      },
+      "required": [
+        "quintVersion",
+        "generatorVersion",
+        "fingerprint",
+        "mainFile"
+      ],
+      "additionalProperties": false
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/namedType"
+      }
+    },
+    "definitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/definition"
+      }
+    },
+    "state": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "$ref": "#/definitions/type"
+          },
+          "traceKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "traceKey"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "initial": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/assignment"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/parameter"
+            }
+          },
+          "guard": {
+            "$ref": "#/definitions/expression"
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/assignment"
+            }
+          },
+          "trace": {
+            "type": "object",
+            "properties": {
+              "actionName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "parameterId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "nondetKey": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "parameterId",
+                    "nondetKey"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "actionName",
+              "inputs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "parameters",
+          "guard",
+          "updates",
+          "trace"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "irVersion",
+    "module",
+    "source",
+    "types",
+    "definitions",
+    "state",
+    "initial",
+    "actions"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "type": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "int"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "bool"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "str"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unit"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "typeRef"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "parameter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "$ref": "#/definitions/type"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "namedType": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "record"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "type": {
+                    "$ref": "#/definitions/type"
+                  }
+                },
+                "required": [
+                  "name",
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "fields"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "variant"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cases": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "payload": {
+                    "$ref": "#/definitions/type"
+                  }
+                },
+                "required": [
+                  "tag",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "cases"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "definition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "val"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "value": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "type",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "def"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/parameter"
+              }
+            },
+            "returnType": {
+              "$ref": "#/definitions/type"
+            },
+            "body": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "parameters",
+            "returnType",
+            "body"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "integer"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)$",
+              "not": {
+                "const": "-0"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "boolean"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "string"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unit"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            }
+          },
+          "required": [
+            "kind",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "stateRef"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "paramRef"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "localRef"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "defRef"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unary"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "op": {
+              "enum": [
+                "neg",
+                "not"
+              ]
+            },
+            "operand": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "op",
+            "operand"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "binary"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "op": {
+              "enum": [
+                "add",
+                "sub",
+                "mul",
+                "eq",
+                "neq",
+                "lt",
+                "lte",
+                "gt",
+                "gte",
+                "and",
+                "or",
+                "implies",
+                "iff"
+              ]
+            },
+            "left": {
+              "$ref": "#/definitions/expression"
+            },
+            "right": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "op",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "if"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "condition": {
+              "$ref": "#/definitions/expression"
+            },
+            "then": {
+              "$ref": "#/definitions/expression"
+            },
+            "else": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "condition",
+            "then",
+            "else"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "let"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "$ref": "#/definitions/expression"
+            },
+            "body": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id",
+            "value",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "call"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "definitionId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arguments": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/expression"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "definitionId",
+            "arguments"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "record"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "$ref": "#/definitions/expression"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "fields"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "record": {
+              "$ref": "#/definitions/expression"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "record",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "variant"
+            },
+            "type": {
+              "$ref": "#/definitions/type"
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1
+            },
+            "payload": {
+              "$ref": "#/definitions/expression"
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "tag",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "assignment": {
+      "type": "object",
+      "properties": {
+        "fieldId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "$ref": "#/definitions/expression"
+        }
+      },
+      "required": [
+        "fieldId",
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

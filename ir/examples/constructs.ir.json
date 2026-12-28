@@ -1,0 +1,664 @@
+{
+  "irVersion": "0.1",
+  "module": "constructs",
+  "source": {
+    "quintVersion": "0.35.1",
+    "generatorVersion": "0.1.0",
+    "fingerprint": "e43f44e3c87244b84a5d1a19dfa3c78cb8c3d2772e0492de17690812197eb030",
+    "mainFile": "tests/fixtures/phase0/constructs.qnt"
+  },
+  "types": [
+    {
+      "kind": "variant",
+      "id": "Status",
+      "name": "Status",
+      "cases": [
+        {
+          "tag": "Idle",
+          "payload": {
+            "kind": "unit"
+          }
+        },
+        {
+          "tag": "Pending",
+          "payload": {
+            "kind": "int"
+          }
+        },
+        {
+          "tag": "Failed",
+          "payload": {
+            "kind": "str"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "record",
+      "id": "Pair",
+      "name": "Pair",
+      "fields": [
+        {
+          "name": "a",
+          "type": {
+            "kind": "int"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ]
+    }
+  ],
+  "definitions": [
+    {
+      "kind": "def",
+      "id": "helper",
+      "name": "helper",
+      "parameters": [
+        {
+          "id": "x",
+          "name": "x",
+          "type": {
+            "kind": "int"
+          }
+        },
+        {
+          "id": "y",
+          "name": "y",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "returnType": {
+        "kind": "int"
+      },
+      "body": {
+        "kind": "let",
+        "type": {
+          "kind": "int"
+        },
+        "id": "doubled",
+        "value": {
+          "kind": "binary",
+          "type": {
+            "kind": "int"
+          },
+          "op": "mul",
+          "left": {
+            "kind": "paramRef",
+            "type": {
+              "kind": "int"
+            },
+            "id": "x"
+          },
+          "right": {
+            "kind": "integer",
+            "type": {
+              "kind": "int"
+            },
+            "value": "2"
+          }
+        },
+        "body": {
+          "kind": "if",
+          "type": {
+            "kind": "int"
+          },
+          "condition": {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "op": "and",
+            "left": {
+              "kind": "paramRef",
+              "type": {
+                "kind": "bool"
+              },
+              "id": "y"
+            },
+            "right": {
+              "kind": "unary",
+              "type": {
+                "kind": "bool"
+              },
+              "op": "not",
+              "operand": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "eq",
+                "left": {
+                  "kind": "paramRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "x"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "0"
+                }
+              }
+            }
+          },
+          "then": {
+            "kind": "binary",
+            "type": {
+              "kind": "int"
+            },
+            "op": "add",
+            "left": {
+              "kind": "unary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "neg",
+              "operand": {
+                "kind": "localRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "doubled"
+              }
+            },
+            "right": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "1"
+            }
+          },
+          "else": {
+            "kind": "binary",
+            "type": {
+              "kind": "int"
+            },
+            "op": "sub",
+            "left": {
+              "kind": "localRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "doubled"
+            },
+            "right": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "1"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "state": [
+    {
+      "id": "status",
+      "name": "status",
+      "type": {
+        "kind": "typeRef",
+        "id": "Status"
+      },
+      "traceKey": "status"
+    },
+    {
+      "id": "pair",
+      "name": "pair",
+      "type": {
+        "kind": "typeRef",
+        "id": "Pair"
+      },
+      "traceKey": "pair"
+    },
+    {
+      "id": "label",
+      "name": "label",
+      "type": {
+        "kind": "str"
+      },
+      "traceKey": "label"
+    },
+    {
+      "id": "flag",
+      "name": "flag",
+      "type": {
+        "kind": "bool"
+      },
+      "traceKey": "flag"
+    },
+    {
+      "id": "neg",
+      "name": "neg",
+      "type": {
+        "kind": "int"
+      },
+      "traceKey": "neg"
+    }
+  ],
+  "initial": [
+    {
+      "fieldId": "status",
+      "value": {
+        "kind": "variant",
+        "type": {
+          "kind": "typeRef",
+          "id": "Status"
+        },
+        "tag": "Idle",
+        "payload": {
+          "kind": "unit",
+          "type": {
+            "kind": "unit"
+          }
+        }
+      }
+    },
+    {
+      "fieldId": "pair",
+      "value": {
+        "kind": "record",
+        "type": {
+          "kind": "typeRef",
+          "id": "Pair"
+        },
+        "fields": [
+          {
+            "name": "a",
+            "value": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "0"
+            }
+          },
+          {
+            "name": "b",
+            "value": {
+              "kind": "boolean",
+              "type": {
+                "kind": "bool"
+              },
+              "value": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fieldId": "label",
+      "value": {
+        "kind": "string",
+        "type": {
+          "kind": "str"
+        },
+        "value": "start"
+      }
+    },
+    {
+      "fieldId": "flag",
+      "value": {
+        "kind": "boolean",
+        "type": {
+          "kind": "bool"
+        },
+        "value": true
+      }
+    },
+    {
+      "fieldId": "neg",
+      "value": {
+        "kind": "integer",
+        "type": {
+          "kind": "int"
+        },
+        "value": "-5"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "go",
+      "name": "go",
+      "parameters": [
+        {
+          "id": "n",
+          "name": "n",
+          "type": {
+            "kind": "int"
+          }
+        }
+      ],
+      "guard": {
+        "kind": "binary",
+        "type": {
+          "kind": "bool"
+        },
+        "op": "neq",
+        "left": {
+          "kind": "paramRef",
+          "type": {
+            "kind": "int"
+          },
+          "id": "n"
+        },
+        "right": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "0"
+        }
+      },
+      "updates": [
+        {
+          "fieldId": "status",
+          "value": {
+            "kind": "variant",
+            "type": {
+              "kind": "typeRef",
+              "id": "Status"
+            },
+            "tag": "Pending",
+            "payload": {
+              "kind": "call",
+              "type": {
+                "kind": "int"
+              },
+              "definitionId": "helper",
+              "arguments": [
+                {
+                  "kind": "paramRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "n"
+                },
+                {
+                  "kind": "stateRef",
+                  "type": {
+                    "kind": "bool"
+                  },
+                  "id": "flag"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fieldId": "pair",
+          "value": {
+            "kind": "record",
+            "type": {
+              "kind": "typeRef",
+              "id": "Pair"
+            },
+            "fields": [
+              {
+                "name": "a",
+                "value": {
+                  "kind": "binary",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "op": "add",
+                  "left": {
+                    "kind": "field",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "record": {
+                      "kind": "stateRef",
+                      "type": {
+                        "kind": "typeRef",
+                        "id": "Pair"
+                      },
+                      "id": "pair"
+                    },
+                    "name": "a"
+                  },
+                  "right": {
+                    "kind": "paramRef",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "id": "n"
+                  }
+                }
+              },
+              {
+                "name": "b",
+                "value": {
+                  "kind": "unary",
+                  "type": {
+                    "kind": "bool"
+                  },
+                  "op": "not",
+                  "operand": {
+                    "kind": "field",
+                    "type": {
+                      "kind": "bool"
+                    },
+                    "record": {
+                      "kind": "stateRef",
+                      "type": {
+                        "kind": "typeRef",
+                        "id": "Pair"
+                      },
+                      "id": "pair"
+                    },
+                    "name": "b"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fieldId": "label",
+          "value": {
+            "kind": "if",
+            "type": {
+              "kind": "str"
+            },
+            "condition": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "op": "gt",
+              "left": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "n"
+              },
+              "right": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "0"
+              }
+            },
+            "then": {
+              "kind": "string",
+              "type": {
+                "kind": "str"
+              },
+              "value": "pos"
+            },
+            "else": {
+              "kind": "string",
+              "type": {
+                "kind": "str"
+              },
+              "value": "neg"
+            }
+          }
+        },
+        {
+          "fieldId": "flag",
+          "value": {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "op": "iff",
+            "left": {
+              "kind": "stateRef",
+              "type": {
+                "kind": "bool"
+              },
+              "id": "flag"
+            },
+            "right": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "op": "gt",
+              "left": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "n"
+              },
+              "right": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "0"
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "neg",
+          "value": {
+            "kind": "stateRef",
+            "type": {
+              "kind": "int"
+            },
+            "id": "neg"
+          }
+        }
+      ],
+      "trace": {
+        "actionName": "go",
+        "inputs": [
+          {
+            "parameterId": "n",
+            "nondetKey": "n"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recordFailure",
+      "name": "recordFailure",
+      "parameters": [
+        {
+          "id": "msg",
+          "name": "msg",
+          "type": {
+            "kind": "str"
+          }
+        }
+      ],
+      "guard": {
+        "kind": "boolean",
+        "type": {
+          "kind": "bool"
+        },
+        "value": true
+      },
+      "updates": [
+        {
+          "fieldId": "status",
+          "value": {
+            "kind": "variant",
+            "type": {
+              "kind": "typeRef",
+              "id": "Status"
+            },
+            "tag": "Failed",
+            "payload": {
+              "kind": "paramRef",
+              "type": {
+                "kind": "str"
+              },
+              "id": "msg"
+            }
+          }
+        },
+        {
+          "fieldId": "pair",
+          "value": {
+            "kind": "stateRef",
+            "type": {
+              "kind": "typeRef",
+              "id": "Pair"
+            },
+            "id": "pair"
+          }
+        },
+        {
+          "fieldId": "label",
+          "value": {
+            "kind": "paramRef",
+            "type": {
+              "kind": "str"
+            },
+            "id": "msg"
+          }
+        },
+        {
+          "fieldId": "flag",
+          "value": {
+            "kind": "boolean",
+            "type": {
+              "kind": "bool"
+            },
+            "value": false
+          }
+        },
+        {
+          "fieldId": "neg",
+          "value": {
+            "kind": "stateRef",
+            "type": {
+              "kind": "int"
+            },
+            "id": "neg"
+          }
+        }
+      ],
+      "trace": {
+        "actionName": "recordFailure",
+        "inputs": [
+          {
+            "parameterId": "msg",
+            "nondetKey": "m"
+          }
+        ]
+      }
+    }
+  ]
+}
