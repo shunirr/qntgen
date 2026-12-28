@@ -1,0 +1,748 @@
+import 'dart:convert';
+
+import 'package:code_builder/code_builder.dart' as cb;
+import 'package:dart_style/dart_style.dart';
+
+import '../ir/ir_loader.dart';
+import 'identifiers.dart';
+
+class DartEmitter {
+  DartEmitter({DartNames? names}) : _names = names;
+
+  final DartNames? _names;
+
+  Map<String, String> emit(
+    IrObject ir, {
+    bool includeMbt = false,
+    String? productionImport,
+    bool allowUncovered = false,
+  }) {
+    final validated = const IrLoader().loadString(jsonEncode(ir));
+    final names = _names ?? DartNames(validated);
+    final main = _format(_production(validated, names));
+    final outputs = <String, String>{'${names.moduleSnake}.g.dart': main};
+    if (includeMbt) {
+      outputs['${names.moduleSnake}.mbt.g.dart'] = _format(
+        _mbt(validated, names, productionImport),
+      );
+      outputs['${names.moduleSnake}_mbt_test.dart'] = _format(
+        _mbtTest(validated, names, allowUncovered),
+      );
+    }
+    return outputs;
+  }
+
+  String _format(String source) {
+    final library = cb.Library((builder) => builder.body.add(cb.Code(source)));
+    final buffer = StringBuffer();
+    library.accept(cb.DartEmitter(orderDirectives: true), buffer);
+    return DartFormatter(
+      languageVersion: DartFormatter.latestLanguageVersion,
+    ).format(buffer.toString());
+  }
+
+  String _production(IrObject ir, DartNames names) {
+    final out = StringBuffer()
+      ..writeln(_header(ir))
+      ..writeln();
+    if (_usesUnit(ir)) {
+      out.writeln('final class QuintUnit {');
+      out.writeln('  const QuintUnit();');
+      out.writeln('  @override');
+      out.writeln('  bool operator ==(Object other) => other is QuintUnit;');
+      out.writeln('  @override');
+      out.writeln('  int get hashCode => 0;');
+      out.writeln("  @override\n  String toString() => '()';");
+      out.writeln('}');
+      out.writeln();
+    }
+
+    final types = _objects(ir['types']);
+    for (final type in types) {
+      if (type['kind'] == 'record') {
+        _emitRecord(out, type, names);
+      } else {
+        _emitVariant(out, type, names);
+      }
+      out.writeln();
+    }
+    for (final definition in _objects(ir['definitions'])) {
+      _emitDefinition(out, definition, names);
+      out.writeln();
+    }
+    _emitState(out, ir, names);
+    out.writeln();
+    _emitEvent(out, ir, names);
+    out.writeln();
+    _emitTransition(out, names);
+    out.writeln();
+    _emitMachine(out, ir, names);
+    return out.toString();
+  }
+
+  String _header(IrObject ir) {
+    final source = _object(ir['source']);
+    return '''// GENERATED CODE - DO NOT MODIFY BY HAND.
+// mainFile: ${_headerValue(source['mainFile'])}
+// quintVersion: ${_headerValue(source['quintVersion'])}
+// irVersion: ${_headerValue(ir['irVersion'])}
+// generatorVersion: ${_headerValue(source['generatorVersion'])}
+// fingerprint: ${_headerValue(source['fingerprint'])}''';
+  }
+
+  void _emitRecord(StringBuffer out, IrObject type, DartNames names) {
+    final name = names.typeClasses[_text(type['id'])]!;
+    final fields = _objects(type['fields']);
+    out.writeln('final class $name {');
+    out.writeln('  const $name({');
+    for (final field in fields) {
+      final fieldName = names.recordField(
+        _text(type['id']),
+        _text(field['name']),
+      );
+      out.writeln('    required this.$fieldName,');
+    }
+    out.writeln('  });');
+    for (final field in fields) {
+      final fieldName = names.recordField(
+        _text(type['id']),
+        _text(field['name']),
+      );
+      out.writeln('  final ${names.type(_object(field['type']))} $fieldName;');
+    }
+    _emitEquality(
+      out,
+      name,
+      fields
+          .map(
+            (field) =>
+                names.recordField(_text(type['id']), _text(field['name'])),
+          )
+          .toList(),
+    );
+    out.writeln('}');
+  }
+
+  void _emitVariant(StringBuffer out, IrObject type, DartNames names) {
+    final typeId = _text(type['id']);
+    final typeName = names.typeClasses[typeId]!;
+    out.writeln('sealed class $typeName {');
+    out.writeln('  const $typeName();');
+    out.writeln('}');
+    for (final variantCase in _objects(type['cases'])) {
+      final tag = _text(variantCase['tag']);
+      final caseName = names.variantCase(typeId, tag);
+      final payload = _object(variantCase['payload']);
+      final unitPayload = payload['kind'] == 'unit';
+      out.writeln('final class $caseName extends $typeName {');
+      if (unitPayload) {
+        out.writeln('  const $caseName();');
+        _emitEquality(out, caseName, const []);
+      } else {
+        out.writeln('  const $caseName(this.value);');
+        out.writeln('  final ${names.type(payload)} value;');
+        _emitEquality(out, caseName, const ['value']);
+      }
+      out.writeln('}');
+    }
+  }
+
+  void _emitDefinition(StringBuffer out, IrObject definition, DartNames names) {
+    final id = _text(definition['id']);
+    final kind = definition['kind'];
+    final name = names.definition(id);
+    if (kind == 'val') {
+      out.writeln(
+        'final ${name} = ${_expr(_object(definition['value']), names, topLevel: true)};',
+      );
+      return;
+    }
+    final parameters = _objects(definition['parameters']);
+    final renderedParameters = parameters
+        .map((parameter) {
+          final paramName = names.definitionParameter(
+            id,
+            _text(parameter['id']),
+          );
+          return '${names.type(_object(parameter['type']))} $paramName';
+        })
+        .join(', ');
+    out.writeln(
+      '${names.type(_object(definition['returnType']))} $name($renderedParameters) =>',
+    );
+    out.writeln(
+      '    ${_expr(_object(definition['body']), names, definitionId: id)};',
+    );
+  }
+
+  void _emitState(StringBuffer out, IrObject ir, DartNames names) {
+    final fields = _objects(ir['state']);
+    out.writeln('final class ${names.state} {');
+    out.writeln('  const ${names.state}({');
+    for (final field in fields) {
+      out.writeln('    required this.${names.stateField(_text(field['id']))},');
+    }
+    out.writeln('  });');
+    for (final field in fields) {
+      out.writeln(
+        '  final ${names.type(_object(field['type']))} ${names.stateField(_text(field['id']))};',
+      );
+    }
+    _emitEquality(
+      out,
+      names.state,
+      fields.map((field) => names.stateField(_text(field['id']))).toList(),
+    );
+    out.writeln('}');
+  }
+
+  void _emitEvent(StringBuffer out, IrObject ir, DartNames names) {
+    out.writeln('sealed class ${names.event} {');
+    out.writeln('  const ${names.event}();');
+    out.writeln('}');
+    for (final action in _objects(ir['actions'])) {
+      final actionId = _text(action['id']);
+      final name = names.actionClass(actionId);
+      final parameters = _objects(action['parameters']);
+      out.writeln('final class $name extends ${names.event} {');
+      if (parameters.isEmpty) {
+        out.writeln('  const $name();');
+      } else {
+        out.writeln('  const $name({');
+        for (final parameter in parameters) {
+          final parameterName = names.actionParameter(
+            actionId,
+            _text(parameter['id']),
+          );
+          out.writeln('    required this.$parameterName,');
+        }
+        out.writeln('  });');
+        for (final parameter in parameters) {
+          final parameterName = names.actionParameter(
+            actionId,
+            _text(parameter['id']),
+          );
+          out.writeln(
+            '  final ${names.type(_object(parameter['type']))} $parameterName;',
+          );
+        }
+      }
+      _emitEquality(
+        out,
+        name,
+        parameters
+            .map(
+              (parameter) =>
+                  names.actionParameter(actionId, _text(parameter['id'])),
+            )
+            .toList(),
+      );
+      out.writeln('}');
+    }
+  }
+
+  void _emitTransition(StringBuffer out, DartNames names) {
+    out.writeln('sealed class ${names.transition} {');
+    out.writeln('  const ${names.transition}();');
+    out.writeln('}');
+    out.writeln('final class Applied extends ${names.transition} {');
+    out.writeln('  const Applied(this.state);');
+    out.writeln('  final ${names.state} state;');
+    _emitEquality(out, 'Applied', const ['state']);
+    out.writeln('}');
+    out.writeln('final class Rejected extends ${names.transition} {');
+    out.writeln('  const Rejected();');
+    _emitEquality(out, 'Rejected', const []);
+    out.writeln('}');
+  }
+
+  void _emitMachine(StringBuffer out, IrObject ir, DartNames names) {
+    out.writeln('final class ${names.machine} {');
+    out.writeln('  const ${names.machine}();');
+    out.writeln(
+      '  ${names.state} initial() => ${_stateValue(_objects(ir['initial']), names)};',
+    );
+    out.writeln(
+      '  ${names.transition} reduce(${names.state} state, ${names.event} event) {',
+    );
+    out.writeln('    switch (event) {');
+    for (final action in _objects(ir['actions'])) {
+      final actionId = _text(action['id']);
+      final actionName = names.actionClass(actionId);
+      final parameters = _objects(action['parameters']);
+      final pattern = parameters.isEmpty
+          ? '$actionName()'
+          : '$actionName(${parameters.map((parameter) {
+              final param = names.actionParameter(actionId, _text(parameter['id']));
+              return ':final $param';
+            }).join(', ')})';
+      out.writeln('      case $pattern:');
+      final guardExpression = _object(action['guard']);
+      if (guardExpression['kind'] == 'boolean' &&
+          guardExpression['value'] == false) {
+        out.writeln('        return const Rejected();');
+      } else {
+        if (!(guardExpression['kind'] == 'boolean' &&
+            guardExpression['value'] == true)) {
+          final guard = _expr(
+            guardExpression,
+            names,
+            stateRef: 'state',
+            actionId: actionId,
+          );
+          out.writeln('        if (!($guard)) return const Rejected();');
+        }
+        final updates = _objects(action['updates']);
+        out.writeln(
+          '        return Applied(${_stateValue(updates, names, stateRef: 'state', actionId: actionId)});',
+        );
+      }
+    }
+    out.writeln('    }');
+    out.writeln('  }');
+    out.writeln('}');
+  }
+
+  String _stateValue(
+    List<IrObject> assignments,
+    DartNames names, {
+    String? stateRef,
+    String? actionId,
+  }) {
+    final valueById = <String, IrObject>{};
+    for (final assignment in assignments) {
+      valueById[_text(assignment['fieldId'])] = _object(assignment['value']);
+    }
+    final arguments = <String>[];
+    for (final assignment in assignments) {
+      final id = _text(assignment['fieldId']);
+      final value = _expr(
+        valueById[id]!,
+        names,
+        stateRef: stateRef,
+        actionId: actionId,
+      );
+      arguments.add('${names.stateField(id)}: $value');
+    }
+    return '${names.state}(${arguments.join(', ')})';
+  }
+
+  String _expr(
+    IrObject expression,
+    DartNames names, {
+    String? stateRef,
+    String? actionId,
+    String? definitionId,
+    bool topLevel = false,
+  }) {
+    String inner(Object? raw) => _expr(
+      _object(raw),
+      names,
+      stateRef: stateRef,
+      actionId: actionId,
+      definitionId: definitionId,
+      topLevel: topLevel,
+    );
+    switch (expression['kind']) {
+      case 'integer':
+        final value = _text(expression['value']);
+        if (value == '0') return 'BigInt.zero';
+        if (value == '1') return 'BigInt.one';
+        return "BigInt.parse('${value}')";
+      case 'boolean':
+        return expression['value'] == true ? 'true' : 'false';
+      case 'string':
+        return jsonEncode(expression['value']);
+      case 'unit':
+        return 'const QuintUnit()';
+      case 'stateRef':
+        return '${stateRef ?? 'state'}.${names.stateField(_text(expression['id']))}';
+      case 'paramRef':
+        final id = _text(expression['id']);
+        return actionId == null
+            ? names.definitionParameter(definitionId!, id)
+            : names.actionParameter(actionId, id);
+      case 'localRef':
+        return const IdentifierSanitizer().memberName(_text(expression['id']));
+      case 'defRef':
+        return names.definition(_text(expression['id']));
+      case 'unary':
+        final op = expression['op'];
+        return op == 'neg'
+            ? '-(${inner(expression['operand'])})'
+            : '!(${inner(expression['operand'])})';
+      case 'binary':
+        final op = _text(expression['op']);
+        final left = inner(expression['left']);
+        final right = inner(expression['right']);
+        switch (op) {
+          case 'add':
+            return '($left + $right)';
+          case 'sub':
+            return '($left - $right)';
+          case 'mul':
+            return '($left * $right)';
+          case 'eq':
+            return '($left == $right)';
+          case 'neq':
+            return '($left != $right)';
+          case 'lt':
+            return '($left < $right)';
+          case 'lte':
+            return '($left <= $right)';
+          case 'gt':
+            return '($left > $right)';
+          case 'gte':
+            return '($left >= $right)';
+          case 'and':
+            return '($left && $right)';
+          case 'or':
+            return '($left || $right)';
+          case 'implies':
+            return '(!$left || $right)';
+          case 'iff':
+            return '($left == $right)';
+        }
+      case 'if':
+        return '(${inner(expression['condition'])} ? ${inner(expression['then'])} : ${inner(expression['else'])})';
+      case 'let':
+        final local = const IdentifierSanitizer().memberName(
+          _text(expression['id']),
+        );
+        return '(() { final $local = ${inner(expression['value'])}; return ${inner(expression['body'])}; })()';
+      case 'call':
+        final args = _objects(
+          expression['arguments'],
+        ).map((argument) => inner(argument)).join(', ');
+        return '${names.definition(_text(expression['definitionId']))}($args)';
+      case 'record':
+        final typeId = _text(_object(expression['type'])['id']);
+        final arguments = _objects(expression['fields'])
+            .map((field) {
+              final fieldName = names.recordField(typeId, _text(field['name']));
+              return '$fieldName: ${inner(field['value'])}';
+            })
+            .join(', ');
+        return '${names.typeClasses[typeId]}($arguments)';
+      case 'field':
+        final typeId = _text(
+          _object(_object(expression['record'])['type'])['id'],
+        );
+        return '${inner(expression['record'])}.${names.recordField(typeId, _text(expression['name']))}';
+      case 'variant':
+        final typeId = _text(_object(expression['type'])['id']);
+        final tag = _text(expression['tag']);
+        final variantCase = _objects(
+          _findType(names.ir, typeId)['cases'],
+        ).firstWhere((item) => item['tag'] == tag);
+        final caseClass = names.variantCase(typeId, tag);
+        return _object(variantCase['payload'])['kind'] == 'unit'
+            ? 'const $caseClass()'
+            : '$caseClass(${inner(expression['payload'])})';
+    }
+    throw StateError('Unsupported validated expression ${expression['kind']}.');
+  }
+
+  void _emitEquality(StringBuffer out, String name, List<String> fields) {
+    final comparisons = fields
+        .map((field) => 'other.$field == $field')
+        .join(' && ');
+    final condition = comparisons.isEmpty
+        ? 'other is $name'
+        : 'other is $name && $comparisons';
+    out.writeln('  @override');
+    out.writeln(
+      '  bool operator ==(Object other) => identical(this, other) || $condition;',
+    );
+    out.writeln('  @override');
+    out.writeln(
+      '  int get hashCode => Object.hashAll([${fields.join(', ')}]);',
+    );
+    out.writeln('  @override');
+    if (fields.isEmpty) {
+      out.writeln("  String toString() => '$name()';");
+    } else {
+      out.writeln(
+        "  String toString() => '$name(${fields.map((field) => '$field: \$$field').join(', ')})';",
+      );
+    }
+  }
+
+  bool _usesUnit(IrObject ir) {
+    bool hasUnit(Object? raw) {
+      if (raw is Map<String, Object?>) {
+        if (raw['kind'] == 'unit') return true;
+        return raw.values.any(hasUnit);
+      }
+      if (raw is List<Object?>) return raw.any(hasUnit);
+      return false;
+    }
+
+    return hasUnit(ir['types']) ||
+        hasUnit(ir['definitions']) ||
+        hasUnit(ir['state']) ||
+        hasUnit(ir['initial']) ||
+        hasUnit(ir['actions']);
+  }
+
+  String _mbt(IrObject ir, DartNames names, String? productionImport) {
+    final module = names.module;
+    final import = productionImport ?? './${names.moduleSnake}.g.dart';
+    final out = StringBuffer()
+      ..writeln(_header(ir))
+      ..writeln("import '${_escapeDart(import)}';")
+      ..writeln("import 'package:quint_mbt/quint_mbt.dart';")
+      ..writeln()
+      ..writeln(
+        'final class ${module}ReplayDriver implements ReplayDriver<${names.state}, ${names.event}> {',
+      )
+      ..writeln('  const ${module}ReplayDriver();')
+      ..writeln(
+        "  @override\n  String get modelName => '${_escapeDart(_text(ir['module']))}';",
+      )
+      ..writeln(
+        '  @override\n  Set<String> get stateKeys => const {${_objects(ir['state']).map((field) => "'${_escapeDart(_text(field['traceKey']))}'").join(', ')}};',
+      )
+      ..writeln(
+        '  @override\n  ${names.state} initial() => const ${names.machine}().initial();',
+      )
+      ..writeln(
+        '  @override\n  ${names.event} decodeEvent(RecordedAction action) {',
+      )
+      ..writeln('    switch (action.name) {');
+    for (final action in _objects(ir['actions'])) {
+      final actionId = _text(action['id']);
+      final traceName = _text(_object(action['trace'])['actionName']);
+      final params = _objects(action['parameters']);
+      final inputById = <String, String>{};
+      for (final binding in _objects(_object(action['trace'])['inputs'])) {
+        inputById[_text(binding['parameterId'])] = _text(binding['nondetKey']);
+      }
+      out.writeln("      case '${_escapeDart(traceName)}':");
+      if (params.isEmpty) {
+        out.writeln('        return const ${names.actionClass(actionId)}();');
+      } else {
+        out.writeln('        return ${names.actionClass(actionId)}(');
+        for (final parameter in params) {
+          final paramId = _text(parameter['id']);
+          final paramName = names.actionParameter(actionId, paramId);
+          final type = _object(parameter['type']);
+          out.writeln(
+            "          $paramName: ${_decode(type, "action.requirePick('${_escapeDart(inputById[paramId]!)}')", ir, names)},",
+          );
+        }
+        out.writeln('        );');
+      }
+    }
+    out.writeln(
+      "      default: throw MbtProtocolException('Unknown action: \${action.name}');",
+    );
+    out.writeln('    }');
+    out.writeln('  }');
+    out.writeln('  @override');
+    out.writeln(
+      '  ReplayResult<${names.state}> apply(${names.state} previous, ${names.event} event) {',
+    );
+    out.writeln(
+      '    switch (const ${names.machine}().reduce(previous, event)) {',
+    );
+    out.writeln(
+      '      case Applied(:final state): return ReplayApplied(state);',
+    );
+    out.writeln('      case Rejected(): return const ReplayRejected();');
+    out.writeln('    }');
+    out.writeln('  }');
+    out.writeln('  @override');
+    out.writeln('  Map<String, ItfValue> snapshot(${names.state} actual) => {');
+    for (final field in _objects(ir['state'])) {
+      final key = _text(field['traceKey']);
+      final member = names.stateField(_text(field['id']));
+      out.writeln(
+        "    '${_escapeDart(key)}': ${_encode(_object(field['type']), 'actual.$member', ir, names)},",
+      );
+    }
+    out.writeln('  };');
+    out.writeln('}');
+    return out.toString();
+  }
+
+  String _mbtTest(IrObject ir, DartNames names, bool allowUncovered) {
+    final actionNames = _objects(ir['actions'])
+        .map(
+          (action) =>
+              "'${_escapeDart(_text(_object(action['trace'])['actionName']))}'",
+        )
+        .join(', ');
+    return '''${_header(ir)}
+import 'dart:io';
+
+import 'package:quint_mbt/quint_mbt.dart';
+import 'package:test/test.dart';
+import './${names.moduleSnake}.mbt.g.dart';
+
+void main() {
+  test('${_escapeDart(_text(ir['module']))} MBT conformance', () async {
+    final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
+    if (traceDirectory == null || traceDirectory.trim().isEmpty) {
+      throw StateError('QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.');
+    }
+    final report = await MbtRunner().replayDirectory(
+      const ${names.module}ReplayDriver(),
+      Directory(traceDirectory),
+    );
+    expectMbtConformance(
+      report,
+      expectedActions: const {$actionNames},
+      allowUncovered: ${allowUncovered ? 'true' : 'false'} ||
+          Platform.environment['QUINT_MBT_ALLOW_UNCOVERED'] == 'true',
+    );
+  });
+}
+''';
+  }
+
+  String _decode(IrObject type, String value, IrObject ir, DartNames names) {
+    switch (type['kind']) {
+      case 'int':
+        return _decodeInt(value);
+      case 'bool':
+        return _decodeBool(value);
+      case 'str':
+        return _decodeString(value);
+      case 'unit':
+        return _decodeUnit(value);
+      case 'typeRef':
+        final declaration = _findType(ir, _text(type['id']));
+        if (declaration['kind'] == 'record') {
+          final typeId = _text(declaration['id']);
+          final fields = _objects(declaration['fields']);
+          final code = StringBuffer(
+            '(() { if ($value case ItfRecord(:final fields)) { ',
+          );
+          final invalidFields = <String>[
+            'fields.length != ${fields.length}',
+            ...fields.map(
+              (field) =>
+                  "!fields.containsKey('${_escapeDart(_text(field['name']))}')",
+            ),
+          ];
+          code.write('if (${invalidFields.join(' || ')}) ');
+          code.write(
+            ') throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); ',
+          );
+          code.write('return ${names.typeClasses[typeId]}(');
+          code.write(
+            fields
+                .map((field) {
+                  final fieldName = _text(field['name']);
+                  return '${names.recordField(typeId, fieldName)}: ${_decode(_object(field['type']), "fields['${_escapeDart(fieldName)}']!", ir, names)}';
+                })
+                .join(', '),
+          );
+          code.write(
+            '); } throw MbtProtocolException(\'Expected record ${_escapeDart(_text(declaration['name']))}.\'); })()',
+          );
+          return code.toString();
+        }
+        final typeId = _text(declaration['id']);
+        final code = StringBuffer(
+          '(() { if ($value case ItfVariant(:final tag, :final value)) { return switch (tag) { ',
+        );
+        for (final variantCase in _objects(declaration['cases'])) {
+          final tag = _text(variantCase['tag']);
+          final caseName = names.variantCase(typeId, tag);
+          final payload = _object(variantCase['payload']);
+          final decoded = payload['kind'] == 'unit'
+              ? '(() { _decodeUnit(value); return const $caseName(); })()'
+              : '${caseName}(${_decode(payload, 'value', ir, names)})';
+          code.write("'${_escapeDart(tag)}' => $decoded, ");
+        }
+        code.write(
+          "_ => throw MbtProtocolException('Unknown variant tag: \$tag'), ",
+        );
+        code.write(
+          '}; } throw MbtProtocolException(\'Expected variant value.\'); })()',
+        );
+        return code.toString();
+    }
+    throw StateError('Unsupported validated type ${type['kind']}.');
+  }
+
+  String _decodePrimitive(String value, String variant, String dartType) =>
+      '(() { if ($value case $variant(:final value)) return value; throw MbtProtocolException(\'Expected $dartType.\'); })()';
+
+  String _decodeInt(String value) =>
+      _decodePrimitive(value, 'ItfInt', 'integer');
+  String _decodeBool(String value) =>
+      _decodePrimitive(value, 'ItfBool', 'boolean');
+  String _decodeString(String value) =>
+      _decodePrimitive(value, 'ItfString', 'string');
+
+  String _decodeUnit(String value) =>
+      '(() { if ($value case ItfUnit()) return const QuintUnit(); throw MbtProtocolException(\'Expected unit.\'); })()';
+
+  String _encode(
+    IrObject type,
+    String expression,
+    IrObject ir,
+    DartNames names,
+  ) {
+    switch (type['kind']) {
+      case 'int':
+        return 'ItfInt($expression)';
+      case 'bool':
+        return 'ItfBool($expression)';
+      case 'str':
+        return 'ItfString($expression)';
+      case 'unit':
+        return 'const ItfUnit()';
+      case 'typeRef':
+        final declaration = _findType(ir, _text(type['id']));
+        final typeId = _text(declaration['id']);
+        if (declaration['kind'] == 'record') {
+          final entries = _objects(declaration['fields'])
+              .map((field) {
+                final sourceName = _text(field['name']);
+                final memberName = names.recordField(typeId, sourceName);
+                return "'${_escapeDart(sourceName)}': ${_encode(_object(field['type']), '$expression.$memberName', ir, names)}";
+              })
+              .join(', ');
+          return 'ItfRecord({$entries})';
+        }
+        final cases = _objects(declaration['cases'])
+            .map((variantCase) {
+              final tag = _text(variantCase['tag']);
+              final className = names.variantCase(typeId, tag);
+              final payload = _object(variantCase['payload']);
+              if (payload['kind'] == 'unit') {
+                return '$className() => ItfVariant(\'${_escapeDart(tag)}\', const ItfUnit())';
+              }
+              return '$className(:final value) => ItfVariant(\'${_escapeDart(tag)}\', ${_encode(payload, 'value', ir, names)})';
+            })
+            .join(', ');
+        return 'switch ($expression) { $cases }';
+    }
+    throw StateError('Unsupported validated type ${type['kind']}.');
+  }
+
+  IrObject _findType(IrObject ir, String id) =>
+      _objects(ir['types']).firstWhere((type) => type['id'] == id);
+}
+
+String _escapeDart(String value) => value
+    .replaceAll('\\', '\\\\')
+    .replaceAll("'", "\\'")
+    .replaceAll('\n', '\\n')
+    .replaceAll('\r', '\\r');
+
+String _headerValue(Object? value) => (value is String ? value : '').replaceAll(
+  RegExp(r'[\r\n\u2028\u2029]'),
+  ' ',
+);
+
+String _text(Object? value) => value is String ? value : '';
+IrObject _object(Object? value) =>
+    value is Map<String, Object?> ? value : <String, Object?>{};
+List<IrObject> _objects(Object? value) => value is List<Object?>
+    ? value.whereType<Map<String, Object?>>().toList()
+    : <IrObject>[];
