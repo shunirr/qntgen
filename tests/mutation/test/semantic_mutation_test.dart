@@ -208,14 +208,12 @@ dependencies:
 dev_dependencies:
   test: ^1.31.0
 ''');
-    await _checkedProcess('fvm', [
-      'dart',
+    await _checkedProcess(Platform.resolvedExecutable, [
       'pub',
       'get',
     ], workingDirectory: project.path);
 
-    final analyzer = await Process.run('fvm', [
-      'dart',
+    final analyzer = await Process.run(Platform.resolvedExecutable, [
       'analyze',
     ], workingDirectory: project.path);
     expect(
@@ -226,8 +224,8 @@ dev_dependencies:
     );
 
     final testResult = await Process.run(
-      'fvm',
-      ['dart', 'test', '--reporter', 'expanded'],
+      Platform.resolvedExecutable,
+      ['test', '--reporter', 'expanded'],
       workingDirectory: project.path,
       environment: {
         ...Platform.environment,

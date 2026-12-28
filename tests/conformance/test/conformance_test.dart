@@ -51,13 +51,11 @@ void main() {
 
     await _writeGeneratedProjectPubspec(generatedProject, repoRoot);
     await _writeConformanceControls(generatedProject);
-    await _checkedProcess('fvm', [
-      'dart',
+    await _checkedProcess(Platform.resolvedExecutable, [
       'pub',
       'get',
     ], workingDirectory: generatedProject.path);
-    await _checkedProcess('fvm', [
-      'dart',
+    await _checkedProcess(Platform.resolvedExecutable, [
       'analyze',
     ], workingDirectory: generatedProject.path);
   });
@@ -69,8 +67,8 @@ void main() {
   test('generated models replay official Quint MBT traces', () async {
     for (final module in ['turnstile', 'swap', 'parameterized_counter']) {
       final result = await Process.run(
-        'fvm',
-        ['dart', 'test', 'test/${module}_mbt_test.dart'],
+        Platform.resolvedExecutable,
+        ['test', 'test/${module}_mbt_test.dart'],
         workingDirectory: generatedProject.path,
         environment: {
           ...Platform.environment,
@@ -85,8 +83,8 @@ void main() {
     'disabled guards, no-ops, simultaneous updates and trace coverage',
     () async {
       final result = await Process.run(
-        'fvm',
-        ['dart', 'test', 'test/conformance_controls_test.dart'],
+        Platform.resolvedExecutable,
+        ['test', 'test/conformance_controls_test.dart'],
         workingDirectory: generatedProject.path,
         environment: {
           ...Platform.environment,

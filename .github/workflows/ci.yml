@@ -35,19 +35,11 @@ jobs:
         with:
           sdk: 3.9.2
 
-      # AGENTS.md pins the Dart toolchain as "Dart 3.9.2 via `fvm dart`"
-      # (Flutter 3.35.7). Install fvm and pin that exact version so the e2e
-      # script runs the same `fvm dart` toolchain as local development.
-      - name: Install fvm
+      - name: Verify pinned toolchain
         run: |
-          curl -fsSL https://fvm.app/install.sh | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Pin fvm toolchain (Flutter 3.35.7 -> Dart 3.9.2)
-        run: |
-          fvm install 3.35.7
-          fvm global 3.35.7
-          fvm dart --version | grep -q "3.9.2"
+          node -v | grep -q "v24\.16\.0"
+          pnpm -v | grep -q "9\.15\.1"
+          dart --version | grep -q "3\.9\.2"
 
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
@@ -58,29 +50,21 @@ jobs:
       - name: Frontend tests (qntgen)
         run: pnpm --filter qntgen test
 
-      - name: qntgen_mbt analyze
+      - name: qntgen_mbt analyze, format check, and tests
         working-directory: packages/qntgen_mbt
-        run: fvm dart analyze
+        run: |
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
 
-      - name: qntgen_mbt format check
-        working-directory: packages/qntgen_mbt
-        run: fvm dart format --output=none --set-exit-if-changed .
-
-      - name: qntgen_mbt test
-        working-directory: packages/qntgen_mbt
-        run: fvm dart test
-
-      - name: qntgen_dart analyze
+      - name: qntgen_dart analyze, format check, and tests
         working-directory: packages/qntgen_dart
-        run: fvm dart analyze
-
-      - name: qntgen_dart format check
-        working-directory: packages/qntgen_dart
-        run: fvm dart format --output=none --set-exit-if-changed .
-
-      - name: qntgen_dart test
-        working-directory: packages/qntgen_dart
-        run: fvm dart test
+        run: |
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
 
       - name: End-to-end conformance (spec -> IR -> Dart -> traces -> MBT)
         run: bash scripts/e2e.sh

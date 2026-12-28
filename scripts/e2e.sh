@@ -4,6 +4,16 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+if command -v fvm >/dev/null 2>&1; then
+  run_dart() {
+    fvm dart "$@"
+  }
+else
+  run_dart() {
+    dart "$@"
+  }
+fi
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -14,19 +24,19 @@ pnpm --filter qntgen test
 echo "==> 2. qntgen_mbt analyze, format check & tests"
 (
   cd "$REPO_ROOT/packages/qntgen_mbt"
-  fvm dart pub get
-  fvm dart analyze
-  fvm dart format --output=none --set-exit-if-changed .
-  fvm dart test
+  run_dart pub get
+  run_dart analyze
+  run_dart format --output=none --set-exit-if-changed .
+  run_dart test
 )
 
 echo "==> 3. qntgen_dart analyze, format check & tests"
 (
   cd "$REPO_ROOT/packages/qntgen_dart"
-  fvm dart pub get
-  fvm dart analyze
-  fvm dart format --output=none --set-exit-if-changed .
-  fvm dart test
+  run_dart pub get
+  run_dart analyze
+  run_dart format --output=none --set-exit-if-changed .
+  run_dart test
 )
 
 EXAMPLES=(
@@ -57,12 +67,12 @@ for ex in "${EXAMPLES[@]}"; do
   GEN2="$TMP_DIR/$ex-gen2"
   (
     cd "$EX_DIR"
-    fvm dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
+    run_dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
       --ir "$TMP_DIR/$ex.ir.1.json" \
       --out "$GEN1/lib/generated" \
       --test-out "$GEN1/test/generated" \
       --package-name "${ex}_example"
-    fvm dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
+    run_dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
       --ir "$TMP_DIR/$ex.ir.1.json" \
       --out "$GEN2/lib/generated" \
       --test-out "$GEN2/test/generated" \
@@ -82,10 +92,10 @@ for ex in "${EXAMPLES[@]}"; do
   # Dart analyze, format check, and full MBT + usage test suite
   (
     cd "$EX_DIR"
-    fvm dart pub get
-    fvm dart analyze
-    fvm dart format --output=none --set-exit-if-changed .
-    QUINT_MBT_TRACE_DIR="$TRACE_DIR" fvm dart test
+    run_dart pub get
+    run_dart analyze
+    run_dart format --output=none --set-exit-if-changed .
+    QUINT_MBT_TRACE_DIR="$TRACE_DIR" run_dart test
   )
 done
 
@@ -93,10 +103,10 @@ if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
   echo "==> 5. Conformance tests"
   (
     cd "$REPO_ROOT/tests/conformance"
-    fvm dart pub get
-    fvm dart analyze
-    fvm dart format --output=none --set-exit-if-changed .
-    fvm dart test
+    run_dart pub get
+    run_dart analyze
+    run_dart format --output=none --set-exit-if-changed .
+    run_dart test
   )
 fi
 
@@ -104,10 +114,10 @@ if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
   echo "==> 6. Mutation negative control tests"
   (
     cd "$REPO_ROOT/tests/mutation"
-    fvm dart pub get
-    fvm dart analyze
-    fvm dart format --output=none --set-exit-if-changed .
-    fvm dart test
+    run_dart pub get
+    run_dart analyze
+    run_dart format --output=none --set-exit-if-changed .
+    run_dart test
   )
 fi
 
