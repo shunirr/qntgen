@@ -1,0 +1,6 @@
+node_modules/
+.dart_tool/
+build/
+dist/
+*.quint-ir.json
+.DS_Store
