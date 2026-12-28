@@ -228,8 +228,8 @@ const mutants = [
     id: "dart-codegen-equality-other",
     pkg: "qntgen_dart",
     file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
-    target: "        .map((field) => 'other.\$field == this.\$field')",
-    replacement: "        .map((field) => 'other.\$field == \$field')",
+    target: "          return 'other.$field == $receiver';",
+    replacement: "          return 'other.$field == $field';",
     testCmd: (tmpRoot) => [
       dartCmd.bin,
       [...dartCmd.prefix, "test"],
@@ -267,11 +267,23 @@ const mutants = [
     pkg: "qntgen_mbt",
     file: "packages/qntgen_mbt/lib/src/itf_value.dart",
     target: "  if (json is num) {",
-    replacement: "  if (false && json is num) {",
+    replacement: "  if (json is num) return ItfInt(BigInt.from(json.toInt()));\n  if (json is num) {",
     testCmd: (tmpRoot) => [
       dartCmd.bin,
       [...dartCmd.prefix, "test", "test/itf_value_test.dart"],
       path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-codegen-variant-param-decode",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
+    target: " => $decoded, ",
+    replacement: " => throw MbtProtocolException(\"mutated\"), ",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/regression_and_pbt_test.dart", "--name", "variant action parameter"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
     ],
   },
   {

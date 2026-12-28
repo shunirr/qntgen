@@ -1787,20 +1787,14 @@ class QuintLowerer {
       if (!value) {
         this.failCtx("E_UNSUPPORTED_NONDET", "Malformed nondet choice domain.", ctx, node);
       }
-      if (value!.kind === "int" || value!.kind === "bool" || value!.kind === "str") {
-        if (value!.kind === "int") this.canonicalInteger(value!.value, value!, ctx);
+      if (this.isFiniteLiteralChoice(value!, ctx)) {
+        this.lowerExpression(value!, ctx);
         return;
-      }
-      if (value!.kind === "app" && value!.opcode === "iuminus") {
-        const inner = asRecord(asArray(value!.args)[0]);
-        if (inner && inner.kind === "int") {
-          this.canonicalInteger(inner.value, inner, ctx);
-          return;
-        }
       }
       this.failCtx(
         "E_UNSUPPORTED_NONDET",
-        `Unsupported choice in nondet domain (kind "${String(value!.kind)}"). Only literal int/bool/str choices are supported.`,
+        `Unsupported choice in nondet domain (kind "${String(value!.kind)}"). ` +
+          "Only finite literal int/bool/str/unit/variant/record choices are supported.",
         ctx,
         value!,
       );
@@ -1808,6 +1802,63 @@ class QuintLowerer {
     for (const choice of asArray(domain.args)) {
       checkLiteral(asRecord(choice));
     }
+  }
+
+  private isFiniteLiteralChoice(value: QuintNode, ctx: LowerContext): boolean {
+    if (value.kind === "int") {
+      this.canonicalInteger(value.value, value, ctx);
+      return true;
+    }
+    if (value.kind === "bool" || value.kind === "str") return true;
+    if (value.kind === "name") {
+      const target = this.resolveTarget(value);
+      if (!target || target.kind !== "def" || target.id === undefined) return false;
+      const constructor = this.constructorDeclIds.get(keyOfId(target.id));
+      return constructor !== undefined && constructor.arity === 0;
+    }
+    if (value.kind !== "app") return false;
+
+    const args = asArray(value.args).map((arg) => asRecord(arg));
+    if (value.opcode === "iuminus") {
+      if (args.length !== 1 || args[0]?.kind !== "int") return false;
+      this.canonicalInteger(args[0].value, args[0], ctx);
+      return true;
+    }
+    if (value.opcode === "Tup") return args.length === 0;
+    if (value.opcode === "Rec") {
+      if (args.length === 0 || args.length % 2 !== 0) return false;
+      const names = new Set<string>();
+      for (let index = 0; index < args.length; index += 2) {
+        const key = args[index];
+        const fieldValue = args[index + 1];
+        if (!key || key.kind !== "str" || !fieldValue) return false;
+        const name = String(key.value);
+        if (names.has(name)) return false;
+        names.add(name);
+        if (!this.isFiniteLiteralChoice(fieldValue, ctx)) return false;
+      }
+      return true;
+    }
+    if (value.opcode === "variant") {
+      return (
+        args.length === 2 &&
+        args[0]?.kind === "str" &&
+        args[1] !== undefined &&
+        this.isFiniteLiteralChoice(args[1], ctx)
+      );
+    }
+
+    const target = this.resolveTarget(value);
+    if (!target || target.kind !== "def" || target.id === undefined) return false;
+    const constructor = this.constructorDeclIds.get(keyOfId(target.id));
+    if (!constructor) return false;
+    if (constructor.arity === 0) return args.length === 0;
+    return (
+      constructor.arity === 1 &&
+      args.length === 1 &&
+      args[0] !== undefined &&
+      this.isFiniteLiteralChoice(args[0], ctx)
+    );
   }
 
   private extractStep(decl: QuintNode): ActionInvocation[] {

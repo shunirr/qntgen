@@ -44,7 +44,9 @@ class DartEmitter {
   String _production(IrObject ir, DartNames names) {
     final out = StringBuffer()
       ..writeln(_header(ir))
-      ..writeln('// ignore_for_file: dead_code')
+      ..writeln(
+        '// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers',
+      )
       ..writeln();
     if (_usesUnit(ir)) {
       out.writeln('final class QuintUnit {');
@@ -486,7 +488,10 @@ class DartEmitter {
 
   void _emitEquality(StringBuffer out, String name, List<String> fields) {
     final comparisons = fields
-        .map((field) => 'other.$field == this.$field')
+        .map((field) {
+          final receiver = field == 'other' ? 'this.$field' : field;
+          return 'other.$field == $receiver';
+        })
         .join(' && ');
     final condition = comparisons.isEmpty
         ? 'other is $name'

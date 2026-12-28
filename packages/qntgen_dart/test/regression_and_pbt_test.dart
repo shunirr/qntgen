@@ -138,6 +138,10 @@ void main() {
             'truth table across all four (bool, bool) combinations',
       );
     });
+
+    test('E2E variant action parameter decodes through Quint MBT', () async {
+      await _runVariantActionParameterE2e();
+    });
   });
 
   group('PBT: identifier sanitizer (seed 0x51a7)', () {
@@ -330,7 +334,10 @@ Future<void> _expectAnalyzerClean(String what, String targetPath) async {
   final findings = output
       .split('\n')
       .where(
-        (line) => line.contains(' error - ') || line.contains(' warning - '),
+        (line) =>
+            line.contains(' error - ') ||
+            line.contains(' warning - ') ||
+            line.contains(' info - '),
       )
       .toList();
   expect(findings, isEmpty, reason: '$what has analyzer findings:\n$findings');
@@ -348,6 +355,139 @@ Future<String> _runDriver(String entryRelativePath) async {
     );
   }
   return result.stdout as String;
+}
+
+Future<void> _runVariantActionParameterE2e() async {
+  final repoRoot = Directory.current.parent.parent;
+  final temporary = Directory.systemTemp.createTempSync(
+    'qntgen_variant_param_e2e_',
+  );
+  try {
+    final spec = File('${temporary.path}/variant_param.qnt')
+      ..writeAsStringSync('''module variant_param {
+  type Choice = Idle | Amount(int)
+  var choice: Choice
+
+  action init = choice' = Idle
+
+  action applyChoice(c: Choice): bool = choice' = c
+
+  action reset = choice' = Idle
+
+  action step = any {
+    {
+      nondet c = oneOf(Set(Idle, Amount(1), Amount(2)))
+      applyChoice(c)
+    },
+    reset,
+  }
+}
+''');
+    final ir = '${temporary.path}/variant_param.ir.json';
+    final traceDirectory = Directory('${temporary.path}/traces')
+      ..createSync(recursive: true);
+    final outputDirectory = '${temporary.path}/lib/generated';
+    final testDirectory = '${temporary.path}/test/generated';
+    final mbtPackage = Directory('${repoRoot.path}/packages/qntgen_mbt');
+    const packageName = 'variant_param_e2e';
+
+    await _runExternal('pnpm', ['--filter', 'qntgen', 'build'], repoRoot.path);
+    await _runExternal('node', [
+      '${repoRoot.path}/packages/qntgen/dist/cli/index.js',
+      'compile',
+      spec.path,
+      '--main',
+      'variant_param',
+      '--out',
+      ir,
+    ], repoRoot.path);
+    await _runExternal('pnpm', [
+      'exec',
+      'quint',
+      'run',
+      spec.path,
+      '--main',
+      'variant_param',
+      '--mbt',
+      '--seed=0x51a7',
+      '--max-steps=8',
+      '--n-traces=8',
+      '--max-samples=100',
+      '--out-itf=${traceDirectory.path}/variant_{seq}.itf.json',
+    ], repoRoot.path);
+
+    await _runExternal(Platform.resolvedExecutable, [
+      'run',
+      'bin/generate.dart',
+      '--ir',
+      ir,
+      '--out',
+      outputDirectory,
+      '--test-out',
+      testDirectory,
+      '--package-name',
+      packageName,
+    ], '${repoRoot.path}/packages/qntgen_dart');
+
+    File('${temporary.path}/pubspec.yaml').writeAsStringSync(
+      '''name: $packageName
+environment:
+  sdk: ^3.9.0
+dependencies:
+  qntgen_mbt:
+    path: ${mbtPackage.resolveSymbolicLinksSync()}
+dev_dependencies:
+  test: ^1.31.0
+''',
+    );
+    var pubGet = await Process.run(Platform.resolvedExecutable, [
+      'pub',
+      'get',
+      '--offline',
+    ], workingDirectory: temporary.path);
+    if (pubGet.exitCode != 0) {
+      pubGet = await Process.run(Platform.resolvedExecutable, [
+        'pub',
+        'get',
+      ], workingDirectory: temporary.path);
+    }
+    _expectProcessSuccess('dart pub get', pubGet);
+
+    final testResult = await Process.run(
+      Platform.resolvedExecutable,
+      ['test', 'test/generated/variant_param_mbt_test.dart'],
+      workingDirectory: temporary.path,
+      environment: {
+        ...Platform.environment,
+        'QUINT_MBT_TRACE_DIR': traceDirectory.path,
+      },
+    );
+    _expectProcessSuccess('generated variant MBT test', testResult);
+  } finally {
+    if (temporary.existsSync()) temporary.deleteSync(recursive: true);
+  }
+}
+
+Future<void> _runExternal(
+  String executable,
+  List<String> arguments,
+  String workingDirectory,
+) async {
+  final result = await Process.run(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+  );
+  _expectProcessSuccess('$executable ${arguments.join(' ')}', result);
+}
+
+void _expectProcessSuccess(String description, ProcessResult result) {
+  if (result.exitCode != 0) {
+    fail(
+      '$description failed (exit ${result.exitCode}):\n'
+      '${result.stdout}\n${result.stderr}',
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
