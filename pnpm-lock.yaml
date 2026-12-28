@@ -17,6 +17,9 @@ importers:
 
   packages/qntgen:
     dependencies:
+      '@informalsystems/quint':
+        specifier: 0.35.1
+        version: 0.35.1
       ajv:
         specifier: 8.21.0
         version: 8.21.0
