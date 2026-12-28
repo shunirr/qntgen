@@ -581,20 +581,19 @@ import 'package:test/test.dart';
 import './${names.moduleSnake}.mbt.g.dart';
 
 void main() {
-  test('${_escapeDart(_text(ir['module']))} MBT conformance', () async {
+  test('${_escapeDart(_text(ir['module']))} MBT conformance', () {
     final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
     if (traceDirectory == null || traceDirectory.trim().isEmpty) {
       throw StateError('QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.');
     }
-    final report = await MbtRunner().replayDirectory(
-      const ${names.module}ReplayDriver(),
+    final allowUncovered = ${allowUncovered ? 'true' : 'false'} ||
+        Platform.environment['QUINT_MBT_ALLOW_UNCOVERED'] == 'true';
+    expectMbtConformanceInDirectory(
       Directory(traceDirectory),
-    );
-    expectMbtConformance(
-      report,
+      const ${names.module}ReplayDriver(),
       expectedActions: const {$actionNames},
-      allowUncovered: ${allowUncovered ? 'true' : 'false'} ||
-          Platform.environment['QUINT_MBT_ALLOW_UNCOVERED'] == 'true',
+      requireCoverage: !allowUncovered,
+      requireSteps: true,
     );
   });
 }
@@ -628,7 +627,7 @@ void main() {
           ];
           code.write('if (${invalidFields.join(' || ')}) ');
           code.write(
-            ') throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); ',
+            'throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); ',
           );
           code.write('return ${names.typeClasses[typeId]}(');
           code.write(
@@ -653,7 +652,7 @@ void main() {
           final caseName = names.variantCase(typeId, tag);
           final payload = _object(variantCase['payload']);
           final decoded = payload['kind'] == 'unit'
-              ? '(() { _decodeUnit(value); return const $caseName(); })()'
+              ? '(() { if (value is! ItfUnit) throw MbtProtocolException(\'Expected unit.\'); return const $caseName(); })()'
               : '${caseName}(${_decode(payload, 'value', ir, names)})';
           code.write("'${_escapeDart(tag)}' => $decoded, ");
         }
