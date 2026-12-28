@@ -12,7 +12,9 @@ final class TurnstileState {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is TurnstileState && other.locked == locked && other.coins == coins;
+      other is TurnstileState &&
+          other.locked == this.locked &&
+          other.coins == this.coins;
   @override
   int get hashCode => Object.hashAll([locked, coins]);
   @override
@@ -62,7 +64,7 @@ final class Applied extends TurnstileTransition {
   final TurnstileState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

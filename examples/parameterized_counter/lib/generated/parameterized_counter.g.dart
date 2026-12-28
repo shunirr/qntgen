@@ -16,8 +16,8 @@ final class ParameterizedCounterState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ParameterizedCounterState &&
-          other.total == total &&
-          other.lastDelta == lastDelta;
+          other.total == this.total &&
+          other.lastDelta == this.lastDelta;
   @override
   int get hashCode => Object.hashAll([total, lastDelta]);
   @override
@@ -34,7 +34,7 @@ final class AddAmount extends ParameterizedCounterEvent {
   final BigInt delta;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AddAmount && other.delta == delta;
+      identical(this, other) || other is AddAmount && other.delta == this.delta;
   @override
   int get hashCode => Object.hashAll([delta]);
   @override
@@ -60,7 +60,7 @@ final class Applied extends ParameterizedCounterTransition {
   final ParameterizedCounterState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override
@@ -86,13 +86,10 @@ final class ParameterizedCounterMachine {
     ParameterizedCounterEvent event,
   ) {
     switch (event) {
-      case AddAmount(:final delta):
-        if (!((delta > BigInt.zero))) return const Rejected();
+      case AddAmount(delta: final _p0):
+        if (!((_p0 > BigInt.zero))) return const Rejected();
         return Applied(
-          ParameterizedCounterState(
-            total: (state.total + delta),
-            lastDelta: delta,
-          ),
+          ParameterizedCounterState(total: (state.total + _p0), lastDelta: _p0),
         );
       case Reset():
         return Applied(

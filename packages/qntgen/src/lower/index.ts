@@ -105,7 +105,14 @@ function nodeIdOf(node: QuintNode | undefined): string | number | undefined {
   return String(id);
 }
 
-function originalParamName(compiledName: string): string {
+function originalParamName(compiledName: string, lambdaId?: string): string {
+  if (lambdaId !== undefined) {
+    const exactSuffix = `_${lambdaId}`;
+    if (compiledName.endsWith(exactSuffix) && compiledName.length > exactSuffix.length) {
+      return compiledName.slice(0, -exactSuffix.length);
+    }
+    return compiledName;
+  }
   const stripped = compiledName.replace(/_[0-9]+$/, "");
   return stripped.length > 0 ? stripped : compiledName;
 }
@@ -611,9 +618,11 @@ class QuintLowerer {
     const expr = asRecord(decl.expr);
     let paramsNodes: unknown[] = [];
     let bodyNode: QuintNode | undefined;
+    let lambdaId: string | undefined;
     if (expr && expr.kind === "lambda") {
       paramsNodes = asArray(expr.params);
       bodyNode = asRecord(expr.expr);
+      lambdaId = expr.id !== undefined ? keyOfId(expr.id) : undefined;
       if (!bodyNode) {
         this.fail(
           "E_UNSUPPORTED_CONSTRUCT",
@@ -640,7 +649,7 @@ class QuintLowerer {
       const param = asRecord(rawParam);
       if (!param) continue;
       const rawName = String(param.name);
-      const irName = originalParamName(rawName);
+      const irName = originalParamName(rawName, lambdaId);
       if (irName.length === 0) {
         this.fail(
           "E_UNSUPPORTED_CONSTRUCT",

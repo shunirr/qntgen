@@ -270,18 +270,25 @@ class DartEmitter {
       final actionId = _text(action['id']);
       final actionName = names.actionClass(actionId);
       final parameters = _objects(action['parameters']);
+      final paramBindings = <String, String>{};
+      final patternParts = <String>[];
+      for (var i = 0; i < parameters.length; i++) {
+        final paramId = _text(parameters[i]['id']);
+        final paramName = names.actionParameter(actionId, paramId);
+        final internalName = '_p$i';
+        paramBindings[paramId] = internalName;
+        patternParts.add('$paramName: final $internalName');
+      }
       final pattern = parameters.isEmpty
           ? '$actionName()'
-          : '$actionName(${parameters.map((parameter) {
-              final param = names.actionParameter(actionId, _text(parameter['id']));
-              return ':final $param';
-            }).join(', ')})';
+          : '$actionName(${patternParts.join(', ')})';
       out.writeln('      case $pattern:');
       final guardExpression = _object(action['guard']);
       if (guardExpression['kind'] == 'boolean' &&
           guardExpression['value'] == false) {
         out.writeln('        return const Rejected();');
       } else {
+        final localCounter = <int>[0];
         if (!(guardExpression['kind'] == 'boolean' &&
             guardExpression['value'] == true)) {
           final guard = _expr(
@@ -289,12 +296,14 @@ class DartEmitter {
             names,
             stateRef: 'state',
             actionId: actionId,
+            paramBindings: paramBindings,
+            localCounter: localCounter,
           );
           out.writeln('        if (!($guard)) return const Rejected();');
         }
         final updates = _objects(action['updates']);
         out.writeln(
-          '        return Applied(${_stateValue(updates, names, stateRef: 'state', actionId: actionId)});',
+          '        return Applied(${_stateValue(updates, names, stateRef: 'state', actionId: actionId, paramBindings: paramBindings, localCounter: localCounter)});',
         );
       }
     }
@@ -308,11 +317,14 @@ class DartEmitter {
     DartNames names, {
     String? stateRef,
     String? actionId,
+    Map<String, String> paramBindings = const <String, String>{},
+    List<int>? localCounter,
   }) {
     final valueById = <String, IrObject>{};
     for (final assignment in assignments) {
       valueById[_text(assignment['fieldId'])] = _object(assignment['value']);
     }
+    final counter = localCounter ?? <int>[0];
     final arguments = <String>[];
     for (final assignment in assignments) {
       final id = _text(assignment['fieldId']);
@@ -321,6 +333,8 @@ class DartEmitter {
         names,
         stateRef: stateRef,
         actionId: actionId,
+        paramBindings: paramBindings,
+        localCounter: counter,
       );
       arguments.add('${names.stateField(id)}: $value');
     }
@@ -334,14 +348,21 @@ class DartEmitter {
     String? actionId,
     String? definitionId,
     bool topLevel = false,
+    Map<String, String> paramBindings = const <String, String>{},
+    Map<String, String> locals = const <String, String>{},
+    List<int>? localCounter,
   }) {
-    String inner(Object? raw) => _expr(
+    final counter = localCounter ?? <int>[0];
+    String inner(Object? raw, {Map<String, String>? overrideLocals}) => _expr(
       _object(raw),
       names,
       stateRef: stateRef,
       actionId: actionId,
       definitionId: definitionId,
       topLevel: topLevel,
+      paramBindings: paramBindings,
+      locals: overrideLocals ?? locals,
+      localCounter: counter,
     );
     switch (expression['kind']) {
       case 'integer':
@@ -359,11 +380,13 @@ class DartEmitter {
         return '${stateRef ?? 'state'}.${names.stateField(_text(expression['id']))}';
       case 'paramRef':
         final id = _text(expression['id']);
-        return actionId == null
-            ? names.definitionParameter(definitionId!, id)
-            : names.actionParameter(actionId, id);
+        if (actionId != null) {
+          return paramBindings[id] ?? names.actionParameter(actionId, id);
+        }
+        return names.definitionParameter(definitionId!, id);
       case 'localRef':
-        return const IdentifierSanitizer().memberName(_text(expression['id']));
+        final id = _text(expression['id']);
+        return locals[id] ?? const IdentifierSanitizer().memberName(id);
       case 'defRef':
         return names.definition(_text(expression['id']));
       case 'unary':
@@ -399,17 +422,20 @@ class DartEmitter {
           case 'or':
             return '($left || $right)';
           case 'implies':
-            return '(!$left || $right)';
+            return '(!($left) || ($right))';
           case 'iff':
-            return '($left == $right)';
+            return '(($left) == ($right))';
         }
       case 'if':
         return '(${inner(expression['condition'])} ? ${inner(expression['then'])} : ${inner(expression['else'])})';
       case 'let':
-        final local = const IdentifierSanitizer().memberName(
-          _text(expression['id']),
-        );
-        return '(() { final $local = ${inner(expression['value'])}; return ${inner(expression['body'])}; })()';
+        final irLocalId = _text(expression['id']);
+        final dartLocal = '_l${counter[0]++}';
+        final valueCode = inner(expression['value']);
+        final nextLocals = Map<String, String>.of(locals)
+          ..[irLocalId] = dartLocal;
+        final bodyCode = inner(expression['body'], overrideLocals: nextLocals);
+        return '(() { final $dartLocal = $valueCode; return $bodyCode; })()';
       case 'call':
         final args = _objects(
           expression['arguments'],
@@ -445,7 +471,7 @@ class DartEmitter {
 
   void _emitEquality(StringBuffer out, String name, List<String> fields) {
     final comparisons = fields
-        .map((field) => 'other.$field == $field')
+        .map((field) => 'other.$field == this.$field')
         .join(' && ');
     final condition = comparisons.isEmpty
         ? 'other is $name'

@@ -10,7 +10,8 @@ final class CounterState {
   final BigInt count;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is CounterState && other.count == count;
+      identical(this, other) ||
+      other is CounterState && other.count == this.count;
   @override
   int get hashCode => Object.hashAll([count]);
   @override
@@ -51,7 +52,7 @@ final class Applied extends CounterTransition {
   final CounterState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override

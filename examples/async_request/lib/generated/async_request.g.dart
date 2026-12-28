@@ -34,7 +34,7 @@ final class InFlight extends Phase {
   final BigInt value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is InFlight && other.value == value;
+      identical(this, other) || other is InFlight && other.value == this.value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -46,7 +46,7 @@ final class Completed extends Phase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Completed && other.value == value;
+      identical(this, other) || other is Completed && other.value == this.value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -58,7 +58,7 @@ final class Failed extends Phase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Failed && other.value == value;
+      identical(this, other) || other is Failed && other.value == this.value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -80,10 +80,10 @@ final class AsyncRequestState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AsyncRequestState &&
-          other.phase == phase &&
-          other.nextGen == nextGen &&
-          other.activeGen == activeGen &&
-          other.lastResponse == lastResponse;
+          other.phase == this.phase &&
+          other.nextGen == this.nextGen &&
+          other.activeGen == this.activeGen &&
+          other.lastResponse == this.lastResponse;
   @override
   int get hashCode => Object.hashAll([phase, nextGen, activeGen, lastResponse]);
   @override
@@ -113,7 +113,9 @@ final class ReceiveSuccess extends AsyncRequestEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReceiveSuccess && other.gen == gen && other.body == body;
+      other is ReceiveSuccess &&
+          other.gen == this.gen &&
+          other.body == this.body;
   @override
   int get hashCode => Object.hashAll([gen, body]);
   @override
@@ -127,7 +129,7 @@ final class ReceiveFailure extends AsyncRequestEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReceiveFailure && other.gen == gen && other.err == err;
+      other is ReceiveFailure && other.gen == this.gen && other.err == this.err;
   @override
   int get hashCode => Object.hashAll([gen, err]);
   @override
@@ -153,7 +155,7 @@ final class Applied extends AsyncRequestTransition {
   final AsyncRequestState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override
@@ -193,30 +195,28 @@ final class AsyncRequestMachine {
             lastResponse: state.lastResponse,
           ),
         );
-      case ReceiveSuccess(:final gen, :final body):
+      case ReceiveSuccess(gen: final _p0, body: final _p1):
         if (!((state.activeGen != BigInt.zero))) return const Rejected();
         return Applied(
           AsyncRequestState(
-            phase: ((gen == state.activeGen) ? Completed(body) : state.phase),
-            activeGen: ((gen == state.activeGen)
+            phase: ((_p0 == state.activeGen) ? Completed(_p1) : state.phase),
+            activeGen: ((_p0 == state.activeGen)
                 ? BigInt.zero
                 : state.activeGen),
             nextGen: state.nextGen,
-            lastResponse: ((gen == state.activeGen)
-                ? body
-                : state.lastResponse),
+            lastResponse: ((_p0 == state.activeGen) ? _p1 : state.lastResponse),
           ),
         );
-      case ReceiveFailure(:final gen, :final err):
+      case ReceiveFailure(gen: final _p0, err: final _p1):
         if (!((state.activeGen != BigInt.zero))) return const Rejected();
         return Applied(
           AsyncRequestState(
-            phase: ((gen == state.activeGen) ? Failed(err) : state.phase),
-            activeGen: ((gen == state.activeGen)
+            phase: ((_p0 == state.activeGen) ? Failed(_p1) : state.phase),
+            activeGen: ((_p0 == state.activeGen)
                 ? BigInt.zero
                 : state.activeGen),
             nextGen: state.nextGen,
-            lastResponse: ((gen == state.activeGen) ? err : state.lastResponse),
+            lastResponse: ((_p0 == state.activeGen) ? _p1 : state.lastResponse),
           ),
         );
       case Reset():

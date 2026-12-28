@@ -71,9 +71,10 @@ final class ItfTrace {
 
 /// Decodes an ITF trace from a JSON string.
 ///
-/// Throws [ItfDecodeException] on invalid JSON, malformed ITF or unsupported
-/// value encodings.
+/// Throws [ItfDecodeException] on invalid JSON, duplicate object keys,
+/// malformed ITF, or unsupported value encodings.
 ItfTrace decodeItfTraceJson(String jsonString) {
+  _assertNoDuplicateJsonKeys(jsonString);
   final Object? decoded;
   try {
     decoded = jsonDecode(jsonString);
@@ -81,6 +82,203 @@ ItfTrace decodeItfTraceJson(String jsonString) {
     throw ItfDecodeException('invalid JSON: ${error.message}');
   }
   return decodeItfTrace(decoded);
+}
+
+void _assertNoDuplicateJsonKeys(String source) {
+  final scanner = _StrictJsonKeyScanner(source);
+  scanner.scan();
+}
+
+final class _StrictJsonKeyScanner {
+  _StrictJsonKeyScanner(this.source);
+
+  final String source;
+  int offset = 0;
+
+  void scan() {
+    _skipSpace();
+    if (offset >= source.length) {
+      throw const ItfDecodeException('invalid JSON: empty input');
+    }
+    _scanValue();
+    _skipSpace();
+    if (offset != source.length) {
+      throw ItfDecodeException(
+        'invalid JSON: unexpected trailing input at offset $offset',
+      );
+    }
+  }
+
+  void _scanValue() {
+    _skipSpace();
+    if (offset >= source.length) {
+      throw ItfDecodeException(
+        'invalid JSON: unexpected end of input at offset $offset',
+      );
+    }
+    final char = source[offset];
+    if (char == '{') {
+      _scanObject();
+    } else if (char == '[') {
+      _scanArray();
+    } else if (char == '"') {
+      _scanString();
+    } else if (source.startsWith('true', offset)) {
+      offset += 4;
+    } else if (source.startsWith('false', offset)) {
+      offset += 5;
+    } else if (source.startsWith('null', offset)) {
+      offset += 4;
+    } else if (char == '-' || _isDigit(char)) {
+      _scanNumber();
+    } else {
+      throw ItfDecodeException(
+        'invalid JSON: unexpected character "$char" at offset $offset',
+      );
+    }
+  }
+
+  void _scanObject() {
+    offset++;
+    _skipSpace();
+    if (_take('}')) return;
+    final keys = <String>{};
+    while (true) {
+      _skipSpace();
+      if (offset >= source.length || source[offset] != '"') {
+        throw ItfDecodeException(
+          'invalid JSON: expected object key at offset $offset',
+        );
+      }
+      final key = _scanString();
+      if (!keys.add(key)) {
+        throw ItfDecodeException('invalid JSON: duplicate object key "$key"');
+      }
+      _skipSpace();
+      if (!_take(':')) {
+        throw ItfDecodeException(
+          'invalid JSON: expected ":" after key "$key" at offset $offset',
+        );
+      }
+      _scanValue();
+      _skipSpace();
+      if (_take('}')) return;
+      if (!_take(',')) {
+        throw ItfDecodeException(
+          'invalid JSON: expected "," or "}" at offset $offset',
+        );
+      }
+    }
+  }
+
+  void _scanArray() {
+    offset++;
+    _skipSpace();
+    if (_take(']')) return;
+    while (true) {
+      _scanValue();
+      _skipSpace();
+      if (_take(']')) return;
+      if (!_take(',')) {
+        throw ItfDecodeException(
+          'invalid JSON: expected "," or "]" at offset $offset',
+        );
+      }
+    }
+  }
+
+  String _scanString() {
+    final start = offset++;
+    var escaped = false;
+    while (offset < source.length) {
+      final unit = source.codeUnitAt(offset);
+      if (escaped) {
+        escaped = false;
+      } else if (unit == 0x5c) {
+        escaped = true;
+      } else if (unit == 0x22) {
+        offset++;
+        try {
+          return jsonDecode(source.substring(start, offset)) as String;
+        } on FormatException catch (error) {
+          throw ItfDecodeException('invalid JSON string: ${error.message}');
+        }
+      } else if (unit < 0x20) {
+        throw ItfDecodeException(
+          'invalid JSON: unescaped control character at offset $offset',
+        );
+      }
+      offset++;
+    }
+    throw ItfDecodeException(
+      'invalid JSON: unterminated string at offset $start',
+    );
+  }
+
+  void _scanNumber() {
+    final start = offset;
+    if (_take('-') && offset >= source.length) {
+      throw ItfDecodeException('invalid JSON: incomplete number at $start');
+    }
+    if (_take('0')) {
+      if (offset < source.length && _isDigit(source[offset])) {
+        throw ItfDecodeException(
+          'invalid JSON: leading zero in number at $offset',
+        );
+      }
+    } else {
+      if (offset >= source.length || !_isDigit(source[offset])) {
+        throw ItfDecodeException('invalid JSON: invalid number at $offset');
+      }
+      while (offset < source.length && _isDigit(source[offset])) {
+        offset++;
+      }
+    }
+    if (_take('.')) {
+      if (offset >= source.length || !_isDigit(source[offset])) {
+        throw ItfDecodeException('invalid JSON: invalid fraction at $offset');
+      }
+      while (offset < source.length && _isDigit(source[offset])) {
+        offset++;
+      }
+    }
+    if (offset < source.length &&
+        (source[offset] == 'e' || source[offset] == 'E')) {
+      offset++;
+      if (offset < source.length &&
+          (source[offset] == '+' || source[offset] == '-')) {
+        offset++;
+      }
+      if (offset >= source.length || !_isDigit(source[offset])) {
+        throw ItfDecodeException('invalid JSON: invalid exponent at $offset');
+      }
+      while (offset < source.length && _isDigit(source[offset])) {
+        offset++;
+      }
+    }
+  }
+
+  void _skipSpace() {
+    while (offset < source.length) {
+      final ch = source[offset];
+      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
+        offset++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  bool _take(String char) {
+    if (offset < source.length && source[offset] == char) {
+      offset++;
+      return true;
+    }
+    return false;
+  }
+
+  bool _isDigit(String char) =>
+      char.codeUnitAt(0) >= 0x30 && char.codeUnitAt(0) <= 0x39;
 }
 
 /// Decodes an ITF trace from an already decoded JSON structure.

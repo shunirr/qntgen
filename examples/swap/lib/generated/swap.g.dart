@@ -12,7 +12,9 @@ final class SwapState {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is SwapState && other.left == left && other.right == right;
+      other is SwapState &&
+          other.left == this.left &&
+          other.right == this.right;
   @override
   int get hashCode => Object.hashAll([left, right]);
   @override
@@ -39,7 +41,7 @@ final class BumpLeft extends SwapEvent {
   final BigInt delta;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is BumpLeft && other.delta == delta;
+      identical(this, other) || other is BumpLeft && other.delta == this.delta;
   @override
   int get hashCode => Object.hashAll([delta]);
   @override
@@ -55,7 +57,7 @@ final class Applied extends SwapTransition {
   final SwapState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override
@@ -79,11 +81,9 @@ final class SwapMachine {
     switch (event) {
       case SwapValues():
         return Applied(SwapState(left: state.right, right: state.left));
-      case BumpLeft(:final delta):
-        if (!((delta > BigInt.zero))) return const Rejected();
-        return Applied(
-          SwapState(left: (state.left + delta), right: state.right),
-        );
+      case BumpLeft(delta: final _p0):
+        if (!((_p0 > BigInt.zero))) return const Rejected();
+        return Applied(SwapState(left: (state.left + _p0), right: state.right));
     }
   }
 }
