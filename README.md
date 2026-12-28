@@ -1,4 +1,4 @@
-# quint-codegen
+# qntgen
 
 **Quint as the Single Source of Truth for deterministic Dart state machines — with independent Model-Based Testing (MBT) conformance against official Quint traces.**
 
@@ -8,7 +8,7 @@ You describe a state machine in an executable [Quint](https://github.com/quint-c
 2. **generates** idiomatic Dart production code — immutable state, typed events, a pure `reduce(state, event) -> Applied(nextState) | Rejected` reducer — plus a specification-specific MBT harness, and
 3. **proves conformance** on recorded executions by replaying ITF traces produced by the official Quint CLI (`quint run --mbt --out-itf=...`) against the generated Dart implementation.
 
-Protocol Buffers gave you one source of truth for data structures; quint-codegen gives you one for state and behavior.
+Protocol Buffers gave you one source of truth for data structures; qntgen gives you one for state and behavior.
 
 ## Core principles
 
@@ -21,10 +21,10 @@ Protocol Buffers gave you one source of truth for data structures; quint-codegen
 
 | Package | Language / distribution | Location | Responsibility |
 | --- | --- | --- | --- |
-| `quint-codegen` | TypeScript / npm (planned) | [`packages/frontend-quint`](packages/frontend-quint) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
+| `qntgen` | TypeScript / npm (planned) | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
 | Portable Model IR | JSON Schema + specification | [`ir/`](ir) | Language-neutral public contract: `schema.json`, executable semantics (`SEMANTICS.md`), versioning & provenance (`VERSIONING.md`), example IR documents |
-| `quint_codegen` | Dart / pub.dev (planned) | [`packages/quint_codegen`](packages/quint_codegen) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
-| `quint_mbt` | Dart / pub.dev (planned) | [`packages/quint_mbt`](packages/quint_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
+| `qntgen_dart` | Dart / pub.dev (planned) | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
+| `qntgen_mbt` | Dart / pub.dev (planned) | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
 
 Supporting directories: [`examples/`](examples) (self-contained Quint + Dart conformance examples such as [`examples/counter`](examples/counter)), [`tests/`](tests) (fixtures, conformance tests, mutation negative controls), [`scripts/`](scripts) (developer scripts including the end-to-end conformance run), and [`docs/`](docs).
 
@@ -54,16 +54,16 @@ Step by step, using the `examples/counter` specification (see [`docs/usage.md`](
 
 ```sh
 # 1) Type-check and subset-check the spec (writes nothing):
-pnpm --filter quint-codegen build
-node packages/frontend-quint/dist/cli/index.js check examples/counter/specs/counter.qnt --main counter
+pnpm --filter qntgen build
+node packages/qntgen/dist/cli/index.js check examples/counter/specs/counter.qnt --main counter
 
 # 2) Lower the spec to Portable Model IR:
-node packages/frontend-quint/dist/cli/index.js compile examples/counter/specs/counter.qnt \
+node packages/qntgen/dist/cli/index.js compile examples/counter/specs/counter.qnt \
   --main counter --out build/counter.ir.json
 
 # 3) Generate production Dart + the MBT harness:
-cd packages/quint_codegen
-fvm dart run quint_codegen:generate \
+cd packages/qntgen_dart
+fvm dart run qntgen_dart:generate \
   --ir ../../build/counter.ir.json \
   --out ../../build/generated \
   --test-out ../../build/generated_test
@@ -80,7 +80,7 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 ```
 
 > Steps 3–5 assume the harness output lives inside a Dart package whose
-> `pubspec.yaml` depends on `test` and `quint_mbt` (a path dependency while
+> `pubspec.yaml` depends on `test` and `qntgen_mbt` (a path dependency while
 > the packages are unpublished). [`examples/counter`](examples/counter),
 > `bash scripts/e2e.sh`, and [`docs/usage.md`](docs/usage.md) show the exact,
 > working wiring.
@@ -89,15 +89,15 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 
 ```sh
 # TypeScript frontend (typecheck + tests)
-pnpm --filter quint-codegen typecheck && pnpm --filter quint-codegen test
+pnpm --filter qntgen typecheck && pnpm --filter qntgen test
 
 # Dart MBT runtime
-cd packages/quint_mbt && fvm dart analyze \
+cd packages/qntgen_mbt && fvm dart analyze \
   && fvm dart format --output=none --set-exit-if-changed . \
   && fvm dart test
 
 # Dart code generator
-cd packages/quint_codegen && fvm dart analyze \
+cd packages/qntgen_dart && fvm dart analyze \
   && fvm dart format --output=none --set-exit-if-changed . \
   && fvm dart test
 

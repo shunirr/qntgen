@@ -6,7 +6,7 @@
 // fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
 import 'dart:io';
 
-import 'package:quint_mbt/quint_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart';
 import 'package:test/test.dart';
 import './async_request.mbt.g.dart';
 

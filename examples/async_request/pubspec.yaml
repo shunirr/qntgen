@@ -8,6 +8,6 @@ environment:
 
 dev_dependencies:
   lints: ^5.0.0
-  quint_mbt:
-    path: ../../packages/quint_mbt
+  qntgen_mbt:
+    path: ../../packages/qntgen_mbt
   test: ^1.31.0

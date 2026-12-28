@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:quint_codegen/quint_codegen.dart';
+import 'package:qntgen_dart/qntgen_dart.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -21,7 +21,7 @@ void main() {
 
     await _checkedProcess('pnpm', [
       '--filter',
-      'quint-codegen',
+      'qntgen',
       'build',
     ], workingDirectory: repoRoot.path);
 
@@ -112,7 +112,7 @@ Future<void> _generateDart(
 }) async {
   final irFile = File(p.join(project.path, '$module.ir.json'));
   await _checkedProcess('node', [
-    p.join(repoRoot.path, 'packages/frontend-quint/dist/cli/index.js'),
+    p.join(repoRoot.path, 'packages/qntgen/dist/cli/index.js'),
     'compile',
     spec.path,
     '--main',
@@ -188,8 +188,8 @@ publish_to: none
 environment:
   sdk: ^3.9.0
 dependencies:
-  quint_mbt:
-    path: ${p.join(repoRoot.path, 'packages/quint_mbt')}
+  qntgen_mbt:
+    path: ${p.join(repoRoot.path, 'packages/qntgen_mbt')}
 dev_dependencies:
   test: ^1.31.0
 ''');
@@ -201,7 +201,7 @@ Future<void> _writeConformanceControls(Directory project) async {
   ).writeAsString('''
 import 'dart:io';
 
-import 'package:quint_mbt/quint_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart';
 import 'package:test/test.dart';
 
 import '../lib/parameterized_counter.g.dart' as parameterized_counter;

@@ -5,7 +5,7 @@
 // generatorVersion: 0.1.0
 // fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
 import 'package:async_request_example/generated/async_request.g.dart';
-import 'package:quint_mbt/quint_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart';
 
 final class AsyncRequestReplayDriver
     implements ReplayDriver<AsyncRequestState, AsyncRequestEvent> {

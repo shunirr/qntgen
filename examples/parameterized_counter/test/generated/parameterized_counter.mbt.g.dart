@@ -5,7 +5,7 @@
 // generatorVersion: 0.1.0
 // fingerprint: fd571cf681936095c7b566149ce09ba240e9cba8422d33fa906bd94c565b40b6
 import 'package:parameterized_counter_example/generated/parameterized_counter.g.dart';
-import 'package:quint_mbt/quint_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart';
 
 final class ParameterizedCounterReplayDriver
     implements

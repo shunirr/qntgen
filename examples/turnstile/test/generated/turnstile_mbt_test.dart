@@ -6,7 +6,7 @@
 // fingerprint: c5974ed49d72d4d5d01180aef5d7e36711cc40fe962f70bc961d12b5994606f1
 import 'dart:io';
 
-import 'package:quint_mbt/quint_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart';
 import 'package:test/test.dart';
 import './turnstile.mbt.g.dart';
 

@@ -1,6 +1,6 @@
 # Release guide
 
-Release process for quint-codegen packages. v0.1.0 is the initial release; the
+Release process for qntgen packages. v0.1.0 is the initial release; the
 gate below mirrors the v0.1.0 release checklist in
 [`DESIGN.md` § 9.1](DESIGN.md#91-v010-release-gate).
 
@@ -11,9 +11,9 @@ publishes; release automation stops at dry-run validation. A registry publish
 (`npm publish` / `dart pub publish`) is executed by a developer only after
 explicit approval of the version, the changelog, and the dry-run artifacts.
 
-Note on current package metadata: `packages/quint_codegen/pubspec.yaml`
+Note on current package metadata: `packages/qntgen_dart/pubspec.yaml`
 contains `publish_to: none`. Removing that line is itself part of the
-explicitly-approved publishing step. (`packages/quint_mbt` has no
+explicitly-approved publishing step. (`packages/qntgen_mbt` has no
 `publish_to` restriction and can dry-run already.)
 
 ## Toolchain pins (verify before anything else)
@@ -64,10 +64,10 @@ explicitly-approved publishing step. (`packages/quint_mbt` has no
    | Location | Value |
    | --- | --- |
    | root `package.json` | `0.1.0` |
-   | `packages/frontend-quint/package.json` | `0.1.0` |
-   | `GENERATOR_VERSION` in `packages/frontend-quint/src/ir/types.ts` | `0.1.0` |
-   | `packages/quint_codegen/pubspec.yaml` | `0.1.0` |
-   | `packages/quint_mbt/pubspec.yaml` | `0.1.0` |
+   | `packages/qntgen/package.json` | `0.1.0` |
+   | `GENERATOR_VERSION` in `packages/qntgen/src/ir/types.ts` | `0.1.0` |
+   | `packages/qntgen_dart/pubspec.yaml` | `0.1.0` |
+   | `packages/qntgen_mbt/pubspec.yaml` | `0.1.0` |
 
    The Portable Model IR `irVersion` (`0.1`) is intentionally independent of
    package versions — see [`../ir/VERSIONING.md`](../ir/VERSIONING.md).
@@ -75,9 +75,9 @@ explicitly-approved publishing step. (`packages/quint_mbt` has no
 2. **Run the full verification suite:**
 
    ```sh
-   pnpm --filter quint-codegen typecheck && pnpm --filter quint-codegen test
-   (cd packages/quint_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
-   (cd packages/quint_codegen && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+   pnpm --filter qntgen typecheck && pnpm --filter qntgen test
+   (cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+   (cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
    bash scripts/e2e.sh
    ```
 
@@ -91,23 +91,23 @@ explicitly-approved publishing step. (`packages/quint_mbt` has no
 4. **Tag the release.**
 
    ```sh
-   git tag -a v0.1.0 -m "quint-codegen 0.1.0"
+   git tag -a v0.1.0 -m "qntgen 0.1.0"
    git push origin v0.1.0
    ```
 
 5. **Packaging validation (dry-run only).**
 
-   npm (from `packages/frontend-quint`):
+   npm (from `packages/qntgen`):
 
    ```sh
-   pnpm --filter quint-codegen build && (cd packages/frontend-quint && npm pack --dry-run)
+   pnpm --filter qntgen build && (cd packages/qntgen && npm pack --dry-run)
    ```
 
    pub.dev (per Dart package; run inside each package directory):
 
    ```sh
-   cd packages/quint_mbt && fvm dart pub publish --dry-run
-   cd packages/quint_codegen && fvm dart pub publish --dry-run   # requires removing publish_to: none first
+   cd packages/qntgen_mbt && fvm dart pub publish --dry-run
+   cd packages/qntgen_dart && fvm dart pub publish --dry-run   # requires removing publish_to: none first
    ```
 
    Review each dry-run report: file lists (`files: ["dist"]` for the npm
@@ -119,12 +119,12 @@ explicitly-approved publishing step. (`packages/quint_mbt` has no
    tag to the maintainer. Only after explicit approval:
 
    ```sh
-   # npm (packages/frontend-quint, after pnpm --filter quint-codegen build):
-   (cd packages/frontend-quint && npm pack && npm publish --access public)
+   # npm (packages/qntgen, after pnpm --filter qntgen build):
+   (cd packages/qntgen && npm pack && npm publish --access public)
 
    # pub.dev (each package, with publish_to: none removed where applicable):
-   (cd packages/quint_mbt && fvm dart pub publish)
-   (cd packages/quint_codegen && fvm dart pub publish)
+   (cd packages/qntgen_mbt && fvm dart pub publish)
+   (cd packages/qntgen_dart && fvm dart pub publish)
    ```
 
 7. **After publishing**, record the published versions in `CHANGELOG.md`,

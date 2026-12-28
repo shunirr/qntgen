@@ -19,11 +19,11 @@ Initial release.
   versioned inputs and the resolved source closure) in `VERSIONING.md`, plus
   example IR documents (`ir/examples/counter.ir.json`,
   `ir/examples/constructs.ir.json`).
-- **`quint-codegen` 0.1.0** (TypeScript, `packages/frontend-quint`) —
+- **`qntgen` 0.1.0** (TypeScript, `packages/qntgen`) —
   deterministic frontend and CLI:
-  - `quint-codegen check <input.qnt>` — Quint type/subset checking without
+  - `qntgen check <input.qnt>` — Quint type/subset checking without
     writing output.
-  - `quint-codegen compile <input.qnt> --out <out.ir.json>` — lossless lowering
+  - `qntgen compile <input.qnt> --out <out.ir.json>` — lossless lowering
     to Portable Model IR 0.1, with `--main`, `--init` (default `init`) and
     `--step` (default `step`) entrypoint selection.
   - Invokes the official `@informalsystems/quint@0.35.1` CLI as a child process
@@ -40,8 +40,8 @@ Initial release.
     in every IR document; LF, timestamp-free, project-relative output.
   - Programmatic API (`compileQuintFile`, `checkQuintFile`, `validateIr`,
     `computeFingerprint`, lossless JSON helpers) mirroring the CLI.
-- **`quint_codegen` 0.1.0** (Dart, `packages/quint_codegen`) — deterministic
-  Dart code generator (`dart run quint_codegen:generate --ir <ir.json> --out
+- **`qntgen_dart` 0.1.0** (Dart, `packages/qntgen_dart`) — deterministic
+  Dart code generator (`dart run qntgen_dart:generate --ir <ir.json> --out
   <dir> [--test-out <dir>] [--package-name <name>] [--allow-uncovered]`):
   - Production code per module: `<module>.g.dart` with immutable
     `<Module>State`, sealed `<Module>Event` (one typed class per action with
@@ -53,11 +53,11 @@ Initial release.
   - Arbitrary-precision integers (`BigInt`) end to end.
   - MBT harness per module (`<module>.mbt.g.dart` with a generated
     `<Module>ReplayDriver`, and `<module>_mbt_test.dart` replaying
-    `QUINT_MBT_TRACE_DIR` through `package:quint_mbt`), generated only with
+    `QUINT_MBT_TRACE_DIR` through `package:qntgen_mbt`), generated only with
     `--test-out`.
   - Strict IR validation before any file is written; atomic multi-file
     output; deterministic identifier resolution with collision detection.
-- **`quint_mbt` 0.1.0** (Dart, `packages/quint_mbt`) — generic, dependency-free
+- **`qntgen_mbt` 0.1.0** (Dart, `packages/qntgen_mbt`) — generic, dependency-free
   MBT replay runtime:
   - Strict ITF decoding for the supported value encodings (`#bigint` decimal
     strings, bool, string, unit `{"#tup":[]}`, records, variants); unsupported
@@ -79,8 +79,8 @@ Initial release.
   reference, usage workflow with troubleshooting, architecture with oracle
   separation and provenance, release guide.
 - **CI** (`.github/workflows/ci.yml`) — pinned Node 24 / pnpm 9.15.1 / Dart
-  3.9.2 pipeline running frontend typecheck + tests, `quint_mbt` and
-  `quint_codegen` analyze + format check + tests, and the full end-to-end
+  3.9.2 pipeline running frontend typecheck + tests, `qntgen_mbt` and
+  `qntgen_dart` analyze + format check + tests, and the full end-to-end
   conformance script.
 
 ### Known limitations (v0.1.0)

@@ -59,13 +59,13 @@ Key observations:
 ## 3. Package Name & Dependency Verification
 
 - npm:
-  - `quint-codegen`: available (404 on npm registry)
+  - `qntgen`: available (404 on npm registry)
   - `@informalsystems/quint@0.35.1`: Apache-2.0
   - `ajv@8.21.0`: MIT
   - `json-bigint@1.0.0`: MIT
   - `@quint-machine/core@0.2.0`: MIT (reference only; we build a clean, stricter IR tailored to deterministic codegen)
   - `quint-mbt-kit@0.2.1`: Apache-2.0 (optional orchestration candidate for post-v0.1)
 - pub.dev:
-  - `quint_codegen`: available (404 on pub.dev)
-  - `quint_mbt`: available (404 on pub.dev)
+  - `qntgen_dart`: available (404 on pub.dev)
+  - `qntgen_mbt`: available (404 on pub.dev)
   - `code_builder` (`^4.11.0`, resolves `4.11.1`), `dart_style` (`^3.1.0`, resolves `3.1.5`), `test` (`^1.25.0` / `^1.31.0`, resolves `1.31.0`), `args` (`^2.7.0`), `path` (`^1.9.1`), `pub_semver` (`^2.2.0`): compatible with pinned Dart `3.9.2` (newer releases such as `test 1.34.0` or `dart_style 3.1.14` require Dart `>=3.10.0`).

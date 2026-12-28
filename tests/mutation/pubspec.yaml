@@ -7,10 +7,10 @@ environment:
   sdk: ^3.9.0
 
 dependencies:
-  quint_codegen:
-    path: ../../packages/quint_codegen
-  quint_mbt:
-    path: ../../packages/quint_mbt
+  qntgen_dart:
+    path: ../../packages/qntgen_dart
+  qntgen_mbt:
+    path: ../../packages/qntgen_mbt
 
 dev_dependencies:
   lints: ^5.0.0

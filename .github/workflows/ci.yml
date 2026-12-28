@@ -52,34 +52,34 @@ jobs:
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Frontend typecheck (quint-codegen)
-        run: pnpm --filter quint-codegen typecheck
+      - name: Frontend typecheck (qntgen)
+        run: pnpm --filter qntgen typecheck
 
-      - name: Frontend tests (quint-codegen)
-        run: pnpm --filter quint-codegen test
+      - name: Frontend tests (qntgen)
+        run: pnpm --filter qntgen test
 
-      - name: quint_mbt analyze
-        working-directory: packages/quint_mbt
+      - name: qntgen_mbt analyze
+        working-directory: packages/qntgen_mbt
         run: fvm dart analyze
 
-      - name: quint_mbt format check
-        working-directory: packages/quint_mbt
+      - name: qntgen_mbt format check
+        working-directory: packages/qntgen_mbt
         run: fvm dart format --output=none --set-exit-if-changed .
 
-      - name: quint_mbt test
-        working-directory: packages/quint_mbt
+      - name: qntgen_mbt test
+        working-directory: packages/qntgen_mbt
         run: fvm dart test
 
-      - name: quint_codegen analyze
-        working-directory: packages/quint_codegen
+      - name: qntgen_dart analyze
+        working-directory: packages/qntgen_dart
         run: fvm dart analyze
 
-      - name: quint_codegen format check
-        working-directory: packages/quint_codegen
+      - name: qntgen_dart format check
+        working-directory: packages/qntgen_dart
         run: fvm dart format --output=none --set-exit-if-changed .
 
-      - name: quint_codegen test
-        working-directory: packages/quint_codegen
+      - name: qntgen_dart test
+        working-directory: packages/qntgen_dart
         run: fvm dart test
 
       - name: End-to-end conformance (spec -> IR -> Dart -> traces -> MBT)

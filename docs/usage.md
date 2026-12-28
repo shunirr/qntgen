@@ -1,6 +1,6 @@
 # Usage
 
-This guide walks through the full quint-codegen v0.1.0 workflow with real,
+This guide walks through the full qntgen v0.1.0 workflow with real,
 implemented commands. All examples use the `examples/counter` specification
 (`examples/counter/specs/counter.qnt`); `bash scripts/e2e.sh` runs the same flow
 end to end for every example in one command.
@@ -18,13 +18,13 @@ Install exactly the pinned toolchain:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter quint-codegen build   # produces packages/frontend-quint/dist/
+pnpm --filter qntgen build   # produces packages/qntgen/dist/
 ```
 
 The npm and pub.dev packages are not published yet, so this guide invokes the
-workspace sources directly (`node packages/frontend-quint/dist/cli/index.js`
-and `fvm dart run quint_codegen:generate`). After publication the same
-commands work with the installed `quint-codegen` binary.
+workspace sources directly (`node packages/qntgen/dist/cli/index.js`
+and `fvm dart run qntgen_dart:generate`). After publication the same
+commands work with the installed `qntgen` binary.
 
 ## Step 0 — Sanity-check the spec with Quint itself
 
@@ -41,7 +41,7 @@ not compiled into the generated implementation.
 ## Step 1 — Check types and the supported subset
 
 ```sh
-node packages/frontend-quint/dist/cli/index.js check \
+node packages/qntgen/dist/cli/index.js check \
   examples/counter/specs/counter.qnt --main counter
 ```
 
@@ -57,7 +57,7 @@ flags:
 ## Step 2 — Lower to Portable Model IR
 
 ```sh
-node packages/frontend-quint/dist/cli/index.js compile \
+node packages/qntgen/dist/cli/index.js compile \
   examples/counter/specs/counter.qnt --main counter --out build/counter.ir.json
 ```
 
@@ -92,8 +92,8 @@ IR is a reliable change-detection mechanism.
 ## Step 3 — Generate Dart production code and the MBT harness
 
 ```sh
-cd packages/quint_codegen
-fvm dart run quint_codegen:generate \
+cd packages/qntgen_dart
+fvm dart run qntgen_dart:generate \
   --ir ../../build/counter.ir.json \
   --out ../../build/generated \
   --test-out ../../build/generated_test
@@ -114,7 +114,7 @@ Generated files (module name in snake_case):
 | File | Purpose |
 | --- | --- |
 | `<module>.g.dart` | Production code: immutable `<Module>State`, sealed `<Module>Event` (one typed class per action), sealed `<Module>Transition` (`Applied`/`Rejected`), pure `<Module>Machine` with `initial()` and `reduce(state, event)`, structural equality throughout. |
-| `<module>.mbt.g.dart` | Generated `<Module>ReplayDriver` adapting the machine to the `quint_mbt` runtime. |
+| `<module>.mbt.g.dart` | Generated `<Module>ReplayDriver` adapting the machine to the `qntgen_mbt` runtime. |
 | `<module>_mbt_test.dart` | `package:test` entrypoint that replays the trace directory named by `QUINT_MBT_TRACE_DIR`. |
 
 Generated code carries a `// GENERATED CODE - DO NOT MODIFY BY HAND.` header
@@ -160,7 +160,7 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 ```
 
 For `fvm dart test` to resolve imports, the harness directory must sit inside
-a Dart package whose `pubspec.yaml` depends on `test` and on `quint_mbt`
+a Dart package whose `pubspec.yaml` depends on `test` and on `qntgen_mbt`
 (a path dependency while the package is unpublished) and that can import the
 generated production code — pass `--package-name` in step 3 when `--out` is
 inside that package's `lib/`. `examples/counter` and `scripts/e2e.sh` show a
@@ -199,11 +199,11 @@ pipeline:
 
 - TypeScript: `compileQuintFile` / `checkQuintFile` (frontends),
   `validateIr`, `computeFingerprint`, `parseJsonLossless` — see
-  `packages/frontend-quint/src/index.ts`.
+  `packages/qntgen/src/index.ts`.
 - Dart: `IrLoader` + `QuintDartGenerator` (generation) and `MbtRunner` /
   `expectMbtConformanceInDirectory` (replay) — see
-  `packages/quint_codegen/lib/quint_codegen.dart` and
-  [`packages/quint_mbt/README.md`](../packages/quint_mbt/README.md). The same
+  `packages/qntgen_dart/lib/qntgen_dart.dart` and
+  [`packages/qntgen_mbt/README.md`](../packages/qntgen_mbt/README.md). The same
   `ReplayDriver` interface also lets you MBT-test **hand-written** Dart state
   machines against Quint traces.
 
@@ -221,7 +221,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 | `E_NESTED_ANY`, `E_ANONYMOUS_STEP_ACTION`, `E_AMBIGUOUS_NONDET` | Dispatch/`nondet` structure problems: flatten `any`, name every branch action, and bind `nondet` with a literal finite `oneOf(Set(...))` inside each branch that uses it. |
 | `E_CONDITIONAL_UPDATE`, `E_RECURSIVE_DEF`, `E_NONDET_INIT`, `E_STATE_REF_IN_INIT` | Action/init structure violations: unconditional exhaustive updates, acyclic pure defs, deterministic init. |
 | `E_MISSING_UPDATE` / `E_DUPLICATE_UPDATE` / `E_MISSING_INITIAL` | Every action and `init` must assign every state variable exactly once; keep fields unchanged explicitly with `x' = x`. |
-| `E_SCHEMA_INVALID` / `E_INVALID_IR_VERSION` | An IR document does not match the 0.1 contract; regenerate it with `quint-codegen compile` instead of hand-editing. |
+| `E_SCHEMA_INVALID` / `E_INVALID_IR_VERSION` | An IR document does not match the 0.1 contract; regenerate it with `qntgen compile` instead of hand-editing. |
 | `{"error": "ir_validation"}` (Dart, exit 2) | The Dart generator re-validated the IR and found a violation; inspect `code`, `path`, and `message` in the JSON. |
 | `{"error": "identifier_collision"}` (Dart, exit 2) | Two distinct Quint names map to the same Dart identifier; rename one of them in the spec. |
 | `QUINT_MBT_TRACE_DIR must name a directory…` | The generated test found no trace directory; export `QUINT_MBT_TRACE_DIR=/path/to/traces`. |
@@ -230,7 +230,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 
 Version mismatches are the most common root cause: the frontend, generator,
 and traces must all come from the pinned versions (Quint `0.35.1`, IR `0.1`,
-generator `0.1.0`, Dart `3.9.2`). `quint-codegen --version` prints the
+generator `0.1.0`, Dart `3.9.2`). `qntgen --version` prints the
 generator version.
 
 ## Known MBT limitations

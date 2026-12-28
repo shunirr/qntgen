@@ -1,12 +1,12 @@
 {
-  "name": "quint-codegen-monorepo",
+  "name": "qntgen-monorepo",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.1",
   "scripts": {
-    "build": "pnpm --filter quint-codegen build",
-    "test:frontend": "pnpm --filter quint-codegen test",
-    "lint:frontend": "pnpm --filter quint-codegen typecheck",
+    "build": "pnpm --filter qntgen build",
+    "test:frontend": "pnpm --filter qntgen test",
+    "lint:frontend": "pnpm --filter qntgen typecheck",
     "e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {

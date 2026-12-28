@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:quint_codegen/quint_codegen.dart';
+import 'package:qntgen_dart/qntgen_dart.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -11,7 +11,7 @@ void main() {
     repoRoot = Directory.current.parent.parent;
     await _checkedProcess('pnpm', [
       '--filter',
-      'quint-codegen',
+      'qntgen',
       'build',
     ], workingDirectory: repoRoot.path);
   });
@@ -150,7 +150,7 @@ Future<void> _checkMutation(
     );
     final irFile = File(p.join(workspace.path, '$module.ir.json'));
     await _checkedProcess('node', [
-      p.join(repoRoot.path, 'packages/frontend-quint/dist/cli/index.js'),
+      p.join(repoRoot.path, 'packages/qntgen/dist/cli/index.js'),
       'compile',
       spec.path,
       '--main',
@@ -203,8 +203,8 @@ publish_to: none
 environment:
   sdk: ^3.9.0
 dependencies:
-  quint_mbt:
-    path: ${p.join(repoRoot.path, 'packages/quint_mbt')}
+  qntgen_mbt:
+    path: ${p.join(repoRoot.path, 'packages/qntgen_mbt')}
 dev_dependencies:
   test: ^1.31.0
 ''');

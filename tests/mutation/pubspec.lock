@@ -265,17 +265,17 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
-  quint_codegen:
+  qntgen_dart:
     dependency: "direct main"
     description:
-      path: "../../packages/quint_codegen"
+      path: "../../packages/qntgen_dart"
       relative: true
     source: path
     version: "0.1.0"
-  quint_mbt:
+  qntgen_mbt:
     dependency: "direct main"
     description:
-      path: "../../packages/quint_mbt"
+      path: "../../packages/qntgen_mbt"
       relative: true
     source: path
     version: "0.1.0"

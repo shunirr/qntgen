@@ -1,6 +1,6 @@
 # Supported Quint subset (v0.1.0)
 
-This page lists **exactly** which Quint constructs quint-codegen v0.1.0 compiles
+This page lists **exactly** which Quint constructs qntgen v0.1.0 compiles
 to Portable Model IR 0.1 and which it rejects. Anything not listed as supported
 **fails with a structured diagnostic** (`error[E_*]` on the CLI, an
 `ir_validation` JSON object on the Dart generator). The tools never guess:
@@ -59,7 +59,7 @@ forward-cycling definitions are rejected with `E_RECURSIVE_DEF` / `E_CYCLE`.
 | `nondet d = oneOf(Set(...))` | Finite input binding passed as the action parameter. The choice domain must be a literal finite `Set` (`E_UNSUPPORTED_NONDET`, `E_AMBIGUOUS_NONDET`). Place the `nondet` binding **inside each `any` branch** that uses it so Quint records picks only for the chosen action. |
 
 Entrypoints default to `init` and `step`; both can be renamed per compile with
-`quint-codegen compile --init <name> --step <name>`.
+`qntgen compile --init <name> --step <name>`.
 
 A step where the guard holds and every update keeps its old value is a valid,
 observable **no-op** (`Applied(nextState)` where `nextState == state`) — it is
@@ -83,7 +83,7 @@ specified semantics plus conformance fixtures — never silently approximated.
 | Module `import` | Rejected | `E_UNSUPPORTED_IMPORT`; single-file specs only until dependency-closure hashing is fully specified. |
 | Conditional updates (branches inside an action's updates) | Rejected | `E_CONDITIONAL_UPDATE`; encode the condition in the guard instead. |
 | Nested `any` | Rejected | `E_NESTED_ANY`; dispatch must select exactly one named action. |
-| `build_runner` integration | Deferred | Use the standalone `quint_codegen:generate` CLI; watch-mode generation may come later. |
+| `build_runner` integration | Deferred | Use the standalone `qntgen_dart:generate` CLI; watch-mode generation may come later. |
 | `Commands` side effects | Deferred | v0.1.0 reducers are pure: `reduce -> Applied \| Rejected` with no I/O, subscriptions, persistence, or timers. |
 | Invariants / temporal properties | Out of scope | Verify them with Quint itself (`quint run` / `quint verify`); they are not compiled into the implementation. |
 | Nondeterministic or parameterized `init` | Rejected | `E_NONDET_INIT`; init must produce a unique initial state. |

@@ -8,21 +8,21 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "==> 1. Frontend typecheck & unit/negative tests"
-pnpm --filter quint-codegen typecheck
-pnpm --filter quint-codegen test
+pnpm --filter qntgen typecheck
+pnpm --filter qntgen test
 
-echo "==> 2. quint_mbt analyze, format check & tests"
+echo "==> 2. qntgen_mbt analyze, format check & tests"
 (
-  cd "$REPO_ROOT/packages/quint_mbt"
+  cd "$REPO_ROOT/packages/qntgen_mbt"
   fvm dart pub get
   fvm dart analyze
   fvm dart format --output=none --set-exit-if-changed .
   fvm dart test
 )
 
-echo "==> 3. quint_codegen analyze, format check & tests"
+echo "==> 3. qntgen_dart analyze, format check & tests"
 (
-  cd "$REPO_ROOT/packages/quint_codegen"
+  cd "$REPO_ROOT/packages/qntgen_dart"
   fvm dart pub get
   fvm dart analyze
   fvm dart format --output=none --set-exit-if-changed .
@@ -47,9 +47,9 @@ for ex in "${EXAMPLES[@]}"; do
   pnpm exec quint run "$SPEC_ABS" --main "$ex" --max-steps=30 --seed=0x42 --max-samples=100
 
   # Frontend check & deterministic IR compilation
-  node "$REPO_ROOT/packages/frontend-quint/dist/cli/index.js" check "$SPEC_REL" --main "$ex"
-  node "$REPO_ROOT/packages/frontend-quint/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.1.json"
-  node "$REPO_ROOT/packages/frontend-quint/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.2.json"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" check "$SPEC_REL" --main "$ex"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.1.json"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.2.json"
   cmp -s "$TMP_DIR/$ex.ir.1.json" "$TMP_DIR/$ex.ir.2.json"
 
   # Deterministic Dart + harness generation & committed artifact diff check
@@ -57,12 +57,12 @@ for ex in "${EXAMPLES[@]}"; do
   GEN2="$TMP_DIR/$ex-gen2"
   (
     cd "$EX_DIR"
-    fvm dart run "$REPO_ROOT/packages/quint_codegen/bin/generate.dart" \
+    fvm dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
       --ir "$TMP_DIR/$ex.ir.1.json" \
       --out "$GEN1/lib/generated" \
       --test-out "$GEN1/test/generated" \
       --package-name "${ex}_example"
-    fvm dart run "$REPO_ROOT/packages/quint_codegen/bin/generate.dart" \
+    fvm dart run "$REPO_ROOT/packages/qntgen_dart/bin/generate.dart" \
       --ir "$TMP_DIR/$ex.ir.1.json" \
       --out "$GEN2/lib/generated" \
       --test-out "$GEN2/test/generated" \

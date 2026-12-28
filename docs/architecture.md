@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how quint-codegen v0.1.0 is structured, how data flows
+This document describes how qntgen v0.1.0 is structured, how data flows
 between the components, why the oracle is strictly separated from the
 compilation pipeline, and how deterministic provenance is maintained. The full
 design rationale lives in [`DESIGN.md`](DESIGN.md); the normative IR contract
@@ -24,7 +24,7 @@ flowchart TD
         FC["Official Quint CLI<br/>quint compile --target=json"] --> QIR["Quint typed JSON IR"]
         QIR --> FE["TypeScript frontend<br/>subset check + semantic validation + lowering"]
         FE --> IR["Portable Model IR 0.1 (.json)"]
-        IR --> B["Dart generator (quint_codegen)<br/>strict IR revalidation + emission"]
+        IR --> B["Dart generator (qntgen_dart)<br/>strict IR revalidation + emission"]
         B --> D["Production Dart<br/><module>.g.dart"]
         B --> H["MBT harness<br/><module>.mbt.g.dart + _mbt_test.dart"]
     end
@@ -35,7 +35,7 @@ flowchart TD
 
     Q --> FC
     Q --> S
-    T --> M["Generic MBT runtime (quint_mbt)<br/>strict ITF decode + replay + report"]
+    T --> M["Generic MBT runtime (qntgen_mbt)<br/>strict ITF decode + replay + report"]
     D --> M
     H --> M
     M --> R["Conformance report<br/>model / trace / step / action / inputs / field / expected / actual / seed"]
@@ -56,9 +56,9 @@ testable:
 | Module | Boundary | Depends on | Depends on **never** |
 | --- | --- | --- | --- |
 | `ir/` | JSON Schema (Draft-07), semantics, versioning, example documents | — | Any implementation |
-| `packages/frontend-quint` (`quint-codegen`) | Official-Quint adapter (child process, argument arrays, lossless JSON parse), subset + semantic validation, IR lowering, fingerprinting, CLI + TS API | `ajv`, `json-bigint`, the pinned Quint CLI binary | The Dart packages, the oracle path |
-| `packages/quint_codegen` | IR loading + revalidation, deterministic identifier resolution (collision detection), Dart emission, MBT harness emission, CLI | `args`, `code_builder`, `dart_style`, `path`, `pub_semver` | Node.js, Quint, the frontend package, `quint_mbt` |
-| `packages/quint_mbt` | Strict ITF value/trace/metadata decoding, `ReplayDriver` contract, replay engine, coverage enforcement, mismatch reporting | `path` (only) | Code generation, Node.js, Quint, Flutter |
+| `packages/qntgen` (`qntgen`) | Official-Quint adapter (child process, argument arrays, lossless JSON parse), subset + semantic validation, IR lowering, fingerprinting, CLI + TS API | `ajv`, `json-bigint`, the pinned Quint CLI binary | The Dart packages, the oracle path |
+| `packages/qntgen_dart` | IR loading + revalidation, deterministic identifier resolution (collision detection), Dart emission, MBT harness emission, CLI | `args`, `code_builder`, `dart_style`, `path`, `pub_semver` | Node.js, Quint, the frontend package, `qntgen_mbt` |
+| `packages/qntgen_mbt` | Strict ITF value/trace/metadata decoding, `ReplayDriver` contract, replay engine, coverage enforcement, mismatch reporting | `path` (only) | Code generation, Node.js, Quint, Flutter |
 
 Key boundary rules:
 
@@ -67,7 +67,7 @@ Key boundary rules:
   contained inside the frontend's Quint adapter. Backends see only validated
   Portable Model IR and reject unknown `irVersion`, kinds, fields, and
   operators.
-- **`quint_codegen` never reads `.qnt` files and `quint_mbt` never reads the
+- **`qntgen_dart` never reads `.qnt` files and `qntgen_mbt` never reads the
   IR.** The only inputs of the Dart generator are IR JSON documents; the MBT
   runtime is driven entirely by the `ReplayDriver` interface plus ITF traces,
   so hand-written Dart machines can use it without any code generation.
@@ -88,7 +88,7 @@ Expected behavior comes **exclusively** from the official Quint CLI
   readings of the same specification*. Comparing them with each other can
   never reveal a shared misreading of Quint. Only the official Quint
   simulator — the reference implementation — can act as ground truth.
-- Concretely, `quint_mbt` never passes an expected state into the
+- Concretely, `qntgen_mbt` never passes an expected state into the
   implementation: `decodeEvent` and `apply` see only the recorded action name
   and the `mbt::nondetPicks` values, the implementation computes its own next
   state, and only then is that *actual* snapshot compared field-by-field with
@@ -118,8 +118,8 @@ approximated. Determinism is then made *observable* via provenance metadata
   project-relative slash-separated paths, no timestamps, no absolute paths,
   no randomness. Generated files carry a `GENERATED CODE` header with the
   generator version and IR fingerprint.
-- Consequences you can rely on: running `quint-codegen compile` and
-  `quint_codegen:generate` twice yields byte-identical artifacts, so CI can
+- Consequences you can rely on: running `qntgen compile` and
+  `qntgen_dart:generate` twice yields byte-identical artifacts, so CI can
   regenerate and diff-check committed IR/generated files, and the fingerprint
   tells you exactly when a committed artifact is stale relative to its spec.
   Provenance supports reproduction and change detection — it is not a proof
@@ -132,9 +132,9 @@ approximated. Determinism is then made *observable* via provenance metadata
 with:
 
 ```sh
-pnpm --filter quint-codegen typecheck && pnpm --filter quint-codegen test   # frontend
-(cd packages/quint_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
-(cd packages/quint_codegen && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+pnpm --filter qntgen typecheck && pnpm --filter qntgen test   # frontend
+(cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+(cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
 bash scripts/e2e.sh                                                          # full generation + oracle + replay
 ```
 
