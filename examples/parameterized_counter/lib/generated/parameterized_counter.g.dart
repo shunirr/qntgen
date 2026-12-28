@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: fd571cf681936095c7b566149ce09ba240e9cba8422d33fa906bd94c565b40b6
+// ignore_for_file: dead_code
 
 final class ParameterizedCounterState {
   const ParameterizedCounterState({
@@ -87,7 +88,9 @@ final class ParameterizedCounterMachine {
   ) {
     switch (event) {
       case AddAmount(delta: final _p0):
-        if (!((_p0 > BigInt.zero))) return const Rejected();
+        if (!((_p0 > BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(
           ParameterizedCounterState(total: (state.total + _p0), lastDelta: _p0),
         );

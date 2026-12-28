@@ -44,6 +44,7 @@ class DartEmitter {
   String _production(IrObject ir, DartNames names) {
     final out = StringBuffer()
       ..writeln(_header(ir))
+      ..writeln('// ignore_for_file: dead_code')
       ..writeln();
     if (_usesUnit(ir)) {
       out.writeln('final class QuintUnit {');
@@ -270,22 +271,32 @@ class DartEmitter {
       final actionId = _text(action['id']);
       final actionName = names.actionClass(actionId);
       final parameters = _objects(action['parameters']);
+      final guardExpression = _object(action['guard']);
+      final updates = _objects(action['updates']);
+      final guardFalse =
+          guardExpression['kind'] == 'boolean' &&
+          guardExpression['value'] == false;
       final paramBindings = <String, String>{};
       final patternParts = <String>[];
-      for (var i = 0; i < parameters.length; i++) {
-        final paramId = _text(parameters[i]['id']);
-        final paramName = names.actionParameter(actionId, paramId);
-        final internalName = '_p$i';
-        paramBindings[paramId] = internalName;
-        patternParts.add('$paramName: final $internalName');
+      if (!guardFalse) {
+        for (var i = 0; i < parameters.length; i++) {
+          final paramId = _text(parameters[i]['id']);
+          final usedInGuard = _referencesParam(guardExpression, paramId);
+          final usedInUpdates = updates.any(
+            (u) => _referencesParam(_object(u['value']), paramId),
+          );
+          if (!usedInGuard && !usedInUpdates) continue;
+          final paramName = names.actionParameter(actionId, paramId);
+          final internalName = '_p$i';
+          paramBindings[paramId] = internalName;
+          patternParts.add('$paramName: final $internalName');
+        }
       }
-      final pattern = parameters.isEmpty
+      final pattern = patternParts.isEmpty
           ? '$actionName()'
           : '$actionName(${patternParts.join(', ')})';
       out.writeln('      case $pattern:');
-      final guardExpression = _object(action['guard']);
-      if (guardExpression['kind'] == 'boolean' &&
-          guardExpression['value'] == false) {
+      if (guardFalse) {
         out.writeln('        return const Rejected();');
       } else {
         final localCounter = <int>[0];
@@ -299,9 +310,8 @@ class DartEmitter {
             paramBindings: paramBindings,
             localCounter: localCounter,
           );
-          out.writeln('        if (!($guard)) return const Rejected();');
+          out.writeln('        if (!($guard)) { return const Rejected(); }');
         }
-        final updates = _objects(action['updates']);
         out.writeln(
           '        return Applied(${_stateValue(updates, names, stateRef: 'state', actionId: actionId, paramBindings: paramBindings, localCounter: localCounter)});',
         );
@@ -430,12 +440,17 @@ class DartEmitter {
         return '(${inner(expression['condition'])} ? ${inner(expression['then'])} : ${inner(expression['else'])})';
       case 'let':
         final irLocalId = _text(expression['id']);
-        final dartLocal = '_l${counter[0]++}';
+        final bodyNode = _object(expression['body']);
         final valueCode = inner(expression['value']);
-        final nextLocals = Map<String, String>.of(locals)
-          ..[irLocalId] = dartLocal;
-        final bodyCode = inner(expression['body'], overrideLocals: nextLocals);
-        return '(() { final $dartLocal = $valueCode; return $bodyCode; })()';
+        if (_referencesLocal(bodyNode, irLocalId)) {
+          final dartLocal = '_l${counter[0]++}';
+          final nextLocals = Map<String, String>.of(locals)
+            ..[irLocalId] = dartLocal;
+          final bodyCode = inner(bodyNode, overrideLocals: nextLocals);
+          return '(() { final $dartLocal = $valueCode; return $bodyCode; })()';
+        }
+        final bodyCode = inner(bodyNode);
+        return '(() { final _ = $valueCode; return $bodyCode; })()';
       case 'call':
         final args = _objects(
           expression['arguments'],
@@ -671,15 +686,15 @@ void main() {
         }
         final typeId = _text(declaration['id']);
         final code = StringBuffer(
-          '(() { if ($value case ItfVariant(:final tag, :final value)) { return switch (tag) { ',
+          '(() { if ($value case ItfVariant(:final tag, :final payload)) { return switch (tag) { ',
         );
         for (final variantCase in _objects(declaration['cases'])) {
           final tag = _text(variantCase['tag']);
           final caseName = names.variantCase(typeId, tag);
-          final payload = _object(variantCase['payload']);
-          final decoded = payload['kind'] == 'unit'
-              ? '(() { if (value is! ItfUnit) { throw MbtProtocolException(\'Expected unit.\'); } return const $caseName(); })()'
-              : '${caseName}(${_decode(payload, 'value', ir, names)})';
+          final payloadType = _object(variantCase['payload']);
+          final decoded = payloadType['kind'] == 'unit'
+              ? '(() { if (payload is! ItfUnit) { throw MbtProtocolException(\'Expected unit.\'); } return const $caseName(); })()'
+              : '${caseName}(${_decode(payloadType, 'payload', ir, names)})';
           code.write("'${_escapeDart(tag)}' => $decoded, ");
         }
         code.write(
@@ -752,6 +767,76 @@ void main() {
 
   IrObject _findType(IrObject ir, String id) =>
       _objects(ir['types']).firstWhere((type) => type['id'] == id);
+
+  bool _referencesParam(IrObject expression, String paramId) {
+    switch (expression['kind']) {
+      case 'paramRef':
+        return expression['id'] == paramId;
+      case 'unary':
+        return _referencesParam(_object(expression['operand']), paramId);
+      case 'binary':
+        return _referencesParam(_object(expression['left']), paramId) ||
+            _referencesParam(_object(expression['right']), paramId);
+      case 'if':
+        return _referencesParam(_object(expression['condition']), paramId) ||
+            _referencesParam(_object(expression['then']), paramId) ||
+            _referencesParam(_object(expression['else']), paramId);
+      case 'let':
+        return _referencesParam(_object(expression['value']), paramId) ||
+            _referencesParam(_object(expression['body']), paramId);
+      case 'call':
+        return _objects(
+          expression['arguments'],
+        ).any((arg) => _referencesParam(arg, paramId));
+      case 'record':
+        return _objects(
+          expression['fields'],
+        ).any((field) => _referencesParam(_object(field['value']), paramId));
+      case 'field':
+        return _referencesParam(_object(expression['record']), paramId);
+      case 'variant':
+        return _referencesParam(_object(expression['payload']), paramId);
+      default:
+        return false;
+    }
+  }
+
+  bool _referencesLocal(IrObject expression, String localId) {
+    switch (expression['kind']) {
+      case 'localRef':
+        return expression['id'] == localId;
+      case 'unary':
+        return _referencesLocal(_object(expression['operand']), localId);
+      case 'binary':
+        return _referencesLocal(_object(expression['left']), localId) ||
+            _referencesLocal(_object(expression['right']), localId);
+      case 'if':
+        return _referencesLocal(_object(expression['condition']), localId) ||
+            _referencesLocal(_object(expression['then']), localId) ||
+            _referencesLocal(_object(expression['else']), localId);
+      case 'let':
+        if (_referencesLocal(_object(expression['value']), localId)) {
+          return true;
+        }
+        // Shadowed by an inner let with the same id.
+        if (expression['id'] == localId) return false;
+        return _referencesLocal(_object(expression['body']), localId);
+      case 'call':
+        return _objects(
+          expression['arguments'],
+        ).any((arg) => _referencesLocal(arg, localId));
+      case 'record':
+        return _objects(
+          expression['fields'],
+        ).any((field) => _referencesLocal(_object(field['value']), localId));
+      case 'field':
+        return _referencesLocal(_object(expression['record']), localId);
+      case 'variant':
+        return _referencesLocal(_object(expression['payload']), localId);
+      default:
+        return false;
+    }
+  }
 }
 
 String _escapeDart(String value) => value

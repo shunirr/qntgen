@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 40d25beb808a0a53852aa4e04c14ea9185a147033b6ae9503090b4b741dfd2d5
+// ignore_for_file: dead_code
 
 final class QuintUnit {
   const QuintUnit();
@@ -54,7 +55,7 @@ final class Failed extends CampaignPhase {
   final String value;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Failed && other.value == value;
+      identical(this, other) || other is Failed && other.value == this.value;
   @override
   int get hashCode => Object.hashAll([value]);
   @override
@@ -124,10 +125,10 @@ final class StepObservation {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StepObservation &&
-          other.oracleAccepted == oracleAccepted &&
-          other.guardHolds == guardHolds &&
-          other.implDelta == implDelta &&
-          other.oracleDelta == oracleDelta;
+          other.oracleAccepted == this.oracleAccepted &&
+          other.guardHolds == this.guardHolds &&
+          other.implDelta == this.implDelta &&
+          other.oracleDelta == this.oracleDelta;
   @override
   int get hashCode =>
       Object.hashAll([oracleAccepted, guardHolds, implDelta, oracleDelta]);
@@ -191,16 +192,16 @@ final class MbtReplayProtocolState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MbtReplayProtocolState &&
-          other.phase == phase &&
-          other.tracesRemaining == tracesRemaining &&
-          other.stepsReplayed == stepsReplayed &&
-          other.currentStepIndex == currentStepIndex &&
-          other.mismatches == mismatches &&
-          other.coveredIncrement == coveredIncrement &&
-          other.coveredReset == coveredReset &&
-          other.lastOutcome == lastOutcome &&
-          other.oracleCount == oracleCount &&
-          other.implCount == implCount;
+          other.phase == this.phase &&
+          other.tracesRemaining == this.tracesRemaining &&
+          other.stepsReplayed == this.stepsReplayed &&
+          other.currentStepIndex == this.currentStepIndex &&
+          other.mismatches == this.mismatches &&
+          other.coveredIncrement == this.coveredIncrement &&
+          other.coveredReset == this.coveredReset &&
+          other.lastOutcome == this.lastOutcome &&
+          other.oracleCount == this.oracleCount &&
+          other.implCount == this.implCount;
   @override
   int get hashCode => Object.hashAll([
     phase,
@@ -229,7 +230,7 @@ final class BeginCampaign extends MbtReplayProtocolEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is BeginCampaign && other.nTraces == nTraces;
+      other is BeginCampaign && other.nTraces == this.nTraces;
   @override
   int get hashCode => Object.hashAll([nTraces]);
   @override
@@ -242,7 +243,7 @@ final class InitTrace extends MbtReplayProtocolEvent {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is InitTrace && other.initMatches == initMatches;
+      other is InitTrace && other.initMatches == this.initMatches;
   @override
   int get hashCode => Object.hashAll([initMatches]);
   @override
@@ -264,10 +265,10 @@ final class ReplayStep extends MbtReplayProtocolEvent {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ReplayStep &&
-          other.oracleAccepted == oracleAccepted &&
-          other.guardHolds == guardHolds &&
-          other.implDelta == implDelta &&
-          other.oracleDelta == oracleDelta;
+          other.oracleAccepted == this.oracleAccepted &&
+          other.guardHolds == this.guardHolds &&
+          other.implDelta == this.implDelta &&
+          other.oracleDelta == this.oracleDelta;
   @override
   int get hashCode =>
       Object.hashAll([oracleAccepted, guardHolds, implDelta, oracleDelta]);
@@ -307,7 +308,7 @@ final class Applied extends MbtReplayProtocolTransition {
   final MbtReplayProtocolState state;
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Applied && other.state == state;
+      identical(this, other) || other is Applied && other.state == this.state;
   @override
   int get hashCode => Object.hashAll([state]);
   @override
@@ -343,13 +344,14 @@ final class MbtReplayProtocolMachine {
     MbtReplayProtocolEvent event,
   ) {
     switch (event) {
-      case BeginCampaign(:final nTraces):
-        if (!(((state.phase == const Idle()) && (nTraces > BigInt.zero))))
+      case BeginCampaign(nTraces: final _p0):
+        if (!(((state.phase == const Idle()) && (_p0 > BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtReplayProtocolState(
             phase: const Running(),
-            tracesRemaining: nTraces,
+            tracesRemaining: _p0,
             stepsReplayed: BigInt.zero,
             currentStepIndex: BigInt.zero,
             mismatches: BigInt.zero,
@@ -360,23 +362,24 @@ final class MbtReplayProtocolMachine {
             implCount: BigInt.zero,
           ),
         );
-      case InitTrace(:final initMatches):
+      case InitTrace(initMatches: final _p0):
         if (!((((state.phase == const Running()) &&
                 (state.currentStepIndex == BigInt.zero)) &&
-            (state.tracesRemaining > BigInt.zero))))
+            (state.tracesRemaining > BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtReplayProtocolState(
             phase: state.phase,
             tracesRemaining: state.tracesRemaining,
             stepsReplayed: state.stepsReplayed,
             currentStepIndex: BigInt.one,
-            mismatches: (initMatches
+            mismatches: (_p0
                 ? state.mismatches
                 : (state.mismatches + BigInt.one)),
             coveredIncrement: state.coveredIncrement,
             coveredReset: state.coveredReset,
-            lastOutcome: (initMatches
+            lastOutcome: (_p0
                 ? const OutcomeNone()
                 : const OutcomeProtocolError()),
             oracleCount: BigInt.zero,
@@ -384,15 +387,16 @@ final class MbtReplayProtocolMachine {
           ),
         );
       case ReplayStep(
-        :final oracleAccepted,
-        :final guardHolds,
-        :final implDelta,
-        :final oracleDelta,
+        oracleAccepted: final _p0,
+        guardHolds: final _p1,
+        implDelta: final _p2,
+        oracleDelta: final _p3,
       ):
         if (!((((state.phase == const Running()) &&
                 (state.currentStepIndex > BigInt.zero)) &&
-            (state.tracesRemaining > BigInt.zero))))
+            (state.tracesRemaining > BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtReplayProtocolState(
             phase: state.phase,
@@ -401,10 +405,10 @@ final class MbtReplayProtocolMachine {
                 (state.stepsReplayed +
                 (stepMatches(
                       StepObservation(
-                        oracleAccepted: oracleAccepted,
-                        guardHolds: guardHolds,
-                        implDelta: implDelta,
-                        oracleDelta: oracleDelta,
+                        oracleAccepted: _p0,
+                        guardHolds: _p1,
+                        implDelta: _p2,
+                        oracleDelta: _p3,
                       ),
                       state.oracleCount,
                       state.implCount,
@@ -416,10 +420,10 @@ final class MbtReplayProtocolMachine {
                 (state.mismatches +
                 (stepMatches(
                       StepObservation(
-                        oracleAccepted: oracleAccepted,
-                        guardHolds: guardHolds,
-                        implDelta: implDelta,
-                        oracleDelta: oracleDelta,
+                        oracleAccepted: _p0,
+                        guardHolds: _p1,
+                        implDelta: _p2,
+                        oracleDelta: _p3,
                       ),
                       state.oracleCount,
                       state.implCount,
@@ -430,10 +434,10 @@ final class MbtReplayProtocolMachine {
                 ? true
                 : stepIsIncrement(
                     StepObservation(
-                      oracleAccepted: oracleAccepted,
-                      guardHolds: guardHolds,
-                      implDelta: implDelta,
-                      oracleDelta: oracleDelta,
+                      oracleAccepted: _p0,
+                      guardHolds: _p1,
+                      implDelta: _p2,
+                      oracleDelta: _p3,
                     ),
                     state.oracleCount,
                     state.implCount,
@@ -442,43 +446,40 @@ final class MbtReplayProtocolMachine {
                 ? true
                 : stepIsReset(
                     StepObservation(
-                      oracleAccepted: oracleAccepted,
-                      guardHolds: guardHolds,
-                      implDelta: implDelta,
-                      oracleDelta: oracleDelta,
+                      oracleAccepted: _p0,
+                      guardHolds: _p1,
+                      implDelta: _p2,
+                      oracleDelta: _p3,
                     ),
                     state.oracleCount,
                     state.implCount,
                   )),
-            lastOutcome: (!(oracleAccepted)
+            lastOutcome: (!(_p0)
                 ? const OutcomeProtocolError()
-                : (!(guardHolds)
+                : (!(_p1)
                       ? const OutcomeRejected()
                       : (stepMatches(
                               StepObservation(
-                                oracleAccepted: oracleAccepted,
-                                guardHolds: guardHolds,
-                                implDelta: implDelta,
-                                oracleDelta: oracleDelta,
+                                oracleAccepted: _p0,
+                                guardHolds: _p1,
+                                implDelta: _p2,
+                                oracleDelta: _p3,
                               ),
                               state.oracleCount,
                               state.implCount,
                             )
                             ? const OutcomeApplied()
                             : const OutcomeProtocolError()))),
-            oracleCount: (oracleAccepted
-                ? (state.oracleCount + oracleDelta)
-                : state.oracleCount),
-            implCount: (guardHolds
-                ? (state.implCount + implDelta)
-                : state.implCount),
+            oracleCount: (_p0 ? (state.oracleCount + _p3) : state.oracleCount),
+            implCount: (_p1 ? (state.implCount + _p2) : state.implCount),
           ),
         );
       case FinishTrace():
         if (!((((state.phase == const Running()) &&
                 (state.currentStepIndex > BigInt.zero)) &&
-            (state.tracesRemaining > BigInt.zero))))
+            (state.tracesRemaining > BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtReplayProtocolState(
             phase: state.phase,
@@ -496,8 +497,9 @@ final class MbtReplayProtocolMachine {
       case FinalizeCampaign():
         if (!((((state.phase == const Running()) &&
                 (state.currentStepIndex == BigInt.zero)) &&
-            (state.tracesRemaining == BigInt.zero))))
+            (state.tracesRemaining == BigInt.zero)))) {
           return const Rejected();
+        }
         return Applied(
           MbtReplayProtocolState(
             phase:

@@ -1,0 +1,382 @@
+#!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+
+function resolveDartCmd() {
+  const fvmCheck = spawnSync("fvm", ["--version"], { encoding: "utf8" });
+  if (fvmCheck.status === 0) {
+    return { bin: "fvm", prefix: ["dart"] };
+  }
+  return { bin: "dart", prefix: [] };
+}
+
+const dartCmd = resolveDartCmd();
+
+function runChecked(bin, args, cwd) {
+  const res = spawnSync(bin, args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (res.status !== 0) {
+    throw new Error(
+      `Command failed (${bin} ${args.join(" ")}) in ${cwd}:\n${res.stdout}\n${res.stderr}`,
+    );
+  }
+}
+
+function setupTempWorkspace() {
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "qntgen-src-mut-"));
+
+  // Copy minimal workspace needed by qntgen, qntgen_dart, qntgen_mbt.
+  mkdirSync(path.join(tmpRoot, "packages"), { recursive: true });
+  cpSync(path.join(repoRoot, "ir"), path.join(tmpRoot, "ir"), { recursive: true });
+  cpSync(path.join(repoRoot, "tests", "fixtures"), path.join(tmpRoot, "tests", "fixtures"), {
+    recursive: true,
+  });
+  cpSync(path.join(repoRoot, "package.json"), path.join(tmpRoot, "package.json"));
+  cpSync(path.join(repoRoot, "pnpm-workspace.yaml"), path.join(tmpRoot, "pnpm-workspace.yaml"));
+
+  for (const pkg of ["qntgen", "qntgen_dart", "qntgen_mbt"]) {
+    cpSync(path.join(repoRoot, "packages", pkg), path.join(tmpRoot, "packages", pkg), {
+      recursive: true,
+      filter: (src) =>
+        !src.includes(`${path.sep}node_modules`) &&
+        !src.includes(`${path.sep}.dart_tool`) &&
+        !src.includes(`${path.sep}dist`),
+    });
+  }
+
+  // Symlink node_modules for fast TS execution without network install.
+  if (existsSync(path.join(repoRoot, "node_modules"))) {
+    symlinkSync(
+      path.join(repoRoot, "node_modules"),
+      path.join(tmpRoot, "node_modules"),
+      "dir",
+    );
+  }
+  if (existsSync(path.join(repoRoot, "packages", "qntgen", "node_modules"))) {
+    symlinkSync(
+      path.join(repoRoot, "packages", "qntgen", "node_modules"),
+      path.join(tmpRoot, "packages", "qntgen", "node_modules"),
+      "dir",
+    );
+  }
+
+  // Baseline build + pub get in temp workspace.
+  runChecked("pnpm", ["--filter", "qntgen", "build"], tmpRoot);
+  for (const dartPkg of ["qntgen_mbt", "qntgen_dart"]) {
+    const pkgDir = path.join(tmpRoot, "packages", dartPkg);
+    runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get"], pkgDir);
+  }
+
+  return tmpRoot;
+}
+
+const mutants = [
+  // --- packages/qntgen (TypeScript frontend) ---
+  {
+    id: "ts-dup-json-keys",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/quint/json.ts",
+    target: "        if (keys.has(key)) {",
+    replacement: "        if (false && keys.has(key)) {",
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-lossy-bigint",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/quint/json.ts",
+    target: "  useNativeBigInt: true,\n  alwaysParseAsBig: true,",
+    replacement: "  useNativeBigInt: false,\n  alwaysParseAsBig: false,",
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/lowering.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-init-state-ref",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/lower/index.ts",
+    target: `      contextKind: "initial",\n      definitionName: String(decl.name),\n      params: new Map(),\n      locals: new Map(),\n      allowStateRefs: false,`,
+    replacement: `      contextKind: "initial",\n      definitionName: String(decl.name),\n      params: new Map(),\n      locals: new Map(),\n      allowStateRefs: true,`,
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-missing-update-check",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/lower/index.ts",
+    target: '    this.checkCoverage(updates, ctx, "update");',
+    replacement: '    // mutated: skipped checkCoverage(updates)',
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-nested-any",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/lower/index.ts",
+    target: "        if (branchMode) {",
+    replacement: "        if (false && branchMode) {",
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-semantic-state-scope",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/validation/semantic.ts",
+    target: "        if (!scope.allowState) {",
+    replacement: "        if (false) {",
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      tmpRoot,
+    ],
+  },
+  {
+    id: "ts-semantic-if-branch-type",
+    pkg: "qntgen",
+    file: "packages/qntgen/src/validation/semantic.ts",
+    target: "        if (!sameType(expression.then.type, expression.else.type)) {",
+    replacement: "        if (false) {",
+    testCmd: (tmpRoot) => [
+      "sh",
+      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      tmpRoot,
+    ],
+  },
+
+  // --- packages/qntgen_dart (Dart codegen & IR loader) ---
+  {
+    id: "dart-codegen-dup-json-keys",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/ir/ir_loader.dart",
+    target: "      if (result.containsKey(key)) {",
+    replacement: "      if (false && result.containsKey(key)) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+  {
+    id: "dart-codegen-ir-version",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/ir/ir_loader.dart",
+    target: "  if (_string(root['irVersion'], r'$.irVersion') != '0.1') {",
+    replacement: "  if (_string(root['irVersion'], r'$.irVersion') == '9.9') {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+  {
+    id: "dart-codegen-implies",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
+    target: "          case 'implies':\n            return '(!(\$left) || (\$right))';",
+    replacement: "          case 'implies':\n            return '((\$left) || (\$right))';",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+  {
+    id: "dart-codegen-iff",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
+    target: "          case 'iff':\n            return '((\$left) == (\$right))';",
+    replacement: "          case 'iff':\n            return '((\$left) != (\$right))';",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+  {
+    id: "dart-codegen-equality-other",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
+    target: "        .map((field) => 'other.\$field == this.\$field')",
+    replacement: "        .map((field) => 'other.\$field == \$field')",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+  {
+    id: "dart-codegen-top-collision",
+    pkg: "qntgen_dart",
+    file: "packages/qntgen_dart/lib/src/codegen/identifiers.dart",
+    target: "  String _claim(String candidate, String scope, String original) {\n    final existing = _topLevel[candidate];\n    if (existing != null) {",
+    replacement: "  String _claim(String candidate, String scope, String original) {\n    final existing = _topLevel[candidate];\n    if (false && existing != null) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test"],
+      path.join(tmpRoot, "packages", "qntgen_dart"),
+    ],
+  },
+
+  // --- packages/qntgen_mbt (Dart MBT runtime) ---
+  {
+    id: "dart-mbt-record-len",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/itf_value.dart",
+    target: "    if (other.fields.length != fields.length) return false;",
+    replacement: "    // mutated: skipped record length check",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/itf_value_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-raw-json-num",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/itf_value.dart",
+    target: "  if (json is num) {",
+    replacement: "  if (false && json is num) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/itf_value_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-dup-json-keys",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/itf_decoder.dart",
+    target: "      if (!keys.add(key)) {",
+    replacement: "      if (false && !keys.add(key)) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/itf_decoder_test.dart", "test/regression_and_pbt_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-init-action",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/itf_decoder.dart",
+    target: "  if (states.first.actionTaken != 'init') {",
+    replacement: "  if (false && states.first.actionTaken != 'init') {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/itf_decoder_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-missing-snapshot-key",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
+    target: "  if (missingInSnapshot.isNotEmpty) {",
+    replacement: "  if (false && missingInSnapshot.isNotEmpty) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-rejected-is-ok",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
+    target: "              case ReplayRejected<S>():\n                mismatches.add(",
+    replacement: "              case ReplayRejected<S>():\n                if (false) mismatches.add(",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+  {
+    id: "dart-mbt-coverage-check",
+    pkg: "qntgen_mbt",
+    file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
+    target: "    if (requireCoverage && expectedActions != null) {",
+    replacement: "    if (false && requireCoverage && expectedActions != null) {",
+    testCmd: (tmpRoot) => [
+      dartCmd.bin,
+      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
+      path.join(tmpRoot, "packages", "qntgen_mbt"),
+    ],
+  },
+];
+
+let tmpRoot;
+try {
+  tmpRoot = setupTempWorkspace();
+  let killed = 0;
+  const survived = [];
+
+  for (const mutant of mutants) {
+    const filePath = path.join(tmpRoot, mutant.file);
+    const original = readFileSync(filePath, "utf8");
+    if (!original.includes(mutant.target)) {
+      throw new Error(`Mutant "${mutant.id}" target not found in ${mutant.file}`);
+    }
+    const mutated = original.replace(mutant.target, mutant.replacement);
+    writeFileSync(filePath, mutated, "utf8");
+
+    try {
+      const [bin, args, cwd] = mutant.testCmd(tmpRoot);
+      const res = spawnSync(bin, args, {
+        cwd,
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      if (res.status === 0) {
+        console.log(`SURVIVED: ${mutant.id} (${mutant.file})`);
+        survived.push(mutant.id);
+      } else {
+        console.log(`KILLED:   ${mutant.id}`);
+        killed += 1;
+      }
+    } finally {
+      writeFileSync(filePath, original, "utf8");
+    }
+  }
+
+  console.log(`\nSource mutation score: ${killed}/${mutants.length} killed`);
+  if (survived.length > 0) {
+    console.error(`Surviving mutants: ${survived.join(", ")}`);
+    process.exitCode = 1;
+  }
+} finally {
+  if (tmpRoot) {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}

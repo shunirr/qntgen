@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: 8fc571e0bacf91612da533a57d407181a86314e44c07fc248395cb1a8f6d99ec
+// ignore_for_file: dead_code
 
 final class SwapState {
   const SwapState({required this.left, required this.right});
@@ -82,7 +83,9 @@ final class SwapMachine {
       case SwapValues():
         return Applied(SwapState(left: state.right, right: state.left));
       case BumpLeft(delta: final _p0):
-        if (!((_p0 > BigInt.zero))) return const Rejected();
+        if (!((_p0 > BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(SwapState(left: (state.left + _p0), right: state.right));
     }
   }

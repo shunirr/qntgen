@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: c5974ed49d72d4d5d01180aef5d7e36711cc40fe962f70bc961d12b5994606f1
+// ignore_for_file: dead_code
 
 final class TurnstileState {
   const TurnstileState({required this.locked, required this.coins});
@@ -91,7 +92,9 @@ final class TurnstileMachine {
           TurnstileState(locked: false, coins: (state.coins + BigInt.one)),
         );
       case Push():
-        if (!(!(state.locked))) return const Rejected();
+        if (!(!(state.locked))) {
+          return const Rejected();
+        }
         return Applied(TurnstileState(locked: true, coins: state.coins));
       case Noop():
         return Applied(

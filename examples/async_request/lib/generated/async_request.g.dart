@@ -4,6 +4,7 @@
 // irVersion: 0.1
 // generatorVersion: 0.1.0
 // fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
+// ignore_for_file: dead_code
 
 final class QuintUnit {
   const QuintUnit();
@@ -186,7 +187,9 @@ final class AsyncRequestMachine {
   ) {
     switch (event) {
       case StartRequest():
-        if (!((state.activeGen == BigInt.zero))) return const Rejected();
+        if (!((state.activeGen == BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(
           AsyncRequestState(
             activeGen: state.nextGen,
@@ -196,7 +199,9 @@ final class AsyncRequestMachine {
           ),
         );
       case ReceiveSuccess(gen: final _p0, body: final _p1):
-        if (!((state.activeGen != BigInt.zero))) return const Rejected();
+        if (!((state.activeGen != BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(
           AsyncRequestState(
             phase: ((_p0 == state.activeGen) ? Completed(_p1) : state.phase),
@@ -208,7 +213,9 @@ final class AsyncRequestMachine {
           ),
         );
       case ReceiveFailure(gen: final _p0, err: final _p1):
-        if (!((state.activeGen != BigInt.zero))) return const Rejected();
+        if (!((state.activeGen != BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(
           AsyncRequestState(
             phase: ((_p0 == state.activeGen) ? Failed(_p1) : state.phase),
@@ -220,7 +227,9 @@ final class AsyncRequestMachine {
           ),
         );
       case Reset():
-        if (!((state.activeGen == BigInt.zero))) return const Rejected();
+        if (!((state.activeGen == BigInt.zero))) {
+          return const Rejected();
+        }
         return Applied(
           AsyncRequestState(
             phase: const Idle(),
