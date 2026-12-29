@@ -3,7 +3,17 @@ name: Supply Chain Security
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '**/.gitignore'
+      - '**/LICENSE'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '**/.gitignore'
+      - '**/LICENSE'
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 1"
@@ -84,7 +94,7 @@ jobs:
       - name: Verify lockfile integrity hashes and Dart content hashes
         run: |
           node scripts/verify_supply_chain.mjs
-          for dir in packages/qntgen_mbt packages/qntgen_dart specs tests/conformance tests/mutation examples/counter examples/turnstile examples/swap examples/parameterized_counter examples/async_request; do
+          for dir in packages/qntgen_mbt packages/qntgen_dart specs tests/conformance tests/mutation examples/counter examples/turnstile examples/swap examples/parameterized_counter examples/async_request examples/ledger; do
             echo "Enforcing pubspec.lock SHA-256 hashes in $dir"
             dart pub get --enforce-lockfile --directory="$dir" >/dev/null
           done

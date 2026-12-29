@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -18,6 +18,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 
 function resolveDartCmd() {
+  const fvmWhich = spawnSync("fvm", ["exec", "which", "dart"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  });
+  if (!fvmWhich.error && fvmWhich.status === 0) {
+    const resolved = fvmWhich.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .pop();
+    if (resolved && existsSync(resolved)) {
+      return { bin: resolved, prefix: [] };
+    }
+  }
   const fvmCheck = spawnSync("fvm", ["--version"], { encoding: "utf8" });
   if (fvmCheck.status === 0) {
     return { bin: "fvm", prefix: ["dart"] };
@@ -26,6 +40,7 @@ function resolveDartCmd() {
 }
 
 const dartCmd = resolveDartCmd();
+const tscBin = path.join(repoRoot, "node_modules", ".bin", "tsc");
 
 function runChecked(bin, args, cwd) {
   const res = spawnSync(bin, args, {
@@ -40,15 +55,63 @@ function runChecked(bin, args, cwd) {
   }
 }
 
+function runDartPubGetLocked(cwd) {
+  const offline = spawnSync(
+    dartCmd.bin,
+    [...dartCmd.prefix, "pub", "get", "--offline", "--enforce-lockfile"],
+    { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (offline.status === 0) return;
+  runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get", "--enforce-lockfile"], cwd);
+}
+
+function spawnAsync(bin, args, cwd, env = process.env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, args, {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (status) => {
+      resolve({ status: status ?? 1, stdout, stderr });
+    });
+  });
+}
+
 function dartTestCommand(tmpRoot, pkg, testFiles, testArgs = []) {
   const runner = path.join(tmpRoot, "scripts", "dart_test_runner.mjs");
   const runnerArgs = testFiles.flatMap((file) => ["--file", file]);
   if (testArgs.length > 0) runnerArgs.push("--", ...testArgs);
-  return [
-    process.execPath,
-    [runner, ...runnerArgs],
-    path.join(tmpRoot, "packages", pkg),
-  ];
+  return {
+    steps: [[process.execPath, [runner, ...runnerArgs], path.join(tmpRoot, "packages", pkg)]],
+    env: {
+      ...process.env,
+      QNTGEN_DART_COMMAND: dartCmd.bin,
+      QNTGEN_DART_PREFIX: JSON.stringify(dartCmd.prefix),
+    },
+  };
+}
+
+function tsMutantCommand(tmpRoot, testFile) {
+  const qntgenDir = path.join(tmpRoot, "packages", "qntgen");
+  return {
+    steps: [
+      [tscBin, ["-p", "tsconfig.json"], qntgenDir],
+      [process.execPath, ["--test", testFile], tmpRoot],
+    ],
+    env: process.env,
+  };
 }
 
 function setupTempWorkspace() {
@@ -100,7 +163,7 @@ function setupTempWorkspace() {
   runChecked("pnpm", ["--filter", "@shunirr/qntgen", "build"], tmpRoot);
   for (const dartPkg of ["qntgen_mbt", "qntgen_dart"]) {
     const pkgDir = path.join(tmpRoot, "packages", dartPkg);
-    runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get", "--enforce-lockfile"], pkgDir);
+    runDartPubGetLocked(pkgDir);
   }
 
   return tmpRoot;
@@ -114,11 +177,8 @@ const mutants = [
     file: "packages/qntgen/src/quint/json.ts",
     target: "        if (keys.has(key)) {",
     replacement: "        if (false && keys.has(key)) {",
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-validate.test.js"),
   },
   {
     id: "ts-lossy-bigint",
@@ -126,11 +186,8 @@ const mutants = [
     file: "packages/qntgen/src/quint/json.ts",
     target: "  useNativeBigInt: true,\n  alwaysParseAsBig: true,",
     replacement: "  useNativeBigInt: false,\n  alwaysParseAsBig: false,",
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/lowering.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/lowering.test.js"),
   },
   {
     id: "ts-init-state-ref",
@@ -138,11 +195,8 @@ const mutants = [
     file: "packages/qntgen/src/lower/index.ts",
     target: `      contextKind: "initial",\n      definitionName: String(decl.name),\n      params: new Map(),\n      locals: new Map(),\n      allowStateRefs: false,`,
     replacement: `      contextKind: "initial",\n      definitionName: String(decl.name),\n      params: new Map(),\n      locals: new Map(),\n      allowStateRefs: true,`,
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-compile.test.js"),
   },
   {
     id: "ts-missing-update-check",
@@ -150,11 +204,8 @@ const mutants = [
     file: "packages/qntgen/src/lower/index.ts",
     target: '    this.checkCoverage(updates, ctx, "update");',
     replacement: '    // mutated: skipped checkCoverage(updates)',
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-compile.test.js"),
   },
   {
     id: "ts-nested-any",
@@ -162,11 +213,8 @@ const mutants = [
     file: "packages/qntgen/src/lower/index.ts",
     target: "        if (branchMode) {",
     replacement: "        if (false && branchMode) {",
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-compile.test.js"),
   },
   {
     id: "ts-semantic-state-scope",
@@ -174,11 +222,8 @@ const mutants = [
     file: "packages/qntgen/src/validation/semantic.ts",
     target: "        if (!scope.allowState) {",
     replacement: "        if (false) {",
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-validate.test.js"),
   },
   {
     id: "ts-semantic-if-branch-type",
@@ -186,11 +231,8 @@ const mutants = [
     file: "packages/qntgen/src/validation/semantic.ts",
     target: "        if (!sameType(expression.then.type, expression.else.type)) {",
     replacement: "        if (false) {",
-    testCmd: (tmpRoot) => [
-      "sh",
-      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
-      tmpRoot,
-    ],
+    testCmd: (tmpRoot) =>
+      tsMutantCommand(tmpRoot, "packages/qntgen/test/negative-validate.test.js"),
   },
 
   // --- packages/qntgen_dart (Dart codegen & IR loader) ---
@@ -349,37 +391,90 @@ const mutants = [
   },
 ];
 
-let tmpRoot;
+function resolveConcurrency() {
+  const raw = process.env.QNTGEN_MUTATION_CONCURRENCY;
+  if (raw !== undefined && raw.trim() !== "") {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 16) {
+      throw new Error(`QNTGEN_MUTATION_CONCURRENCY must be between 1 and 16 (got ${raw}).`);
+    }
+    return Math.min(parsed, mutants.length);
+  }
+  const cpuCount = typeof os.availableParallelism === "function" ? os.availableParallelism() : 2;
+  return Math.min(4, Math.max(1, cpuCount), mutants.length);
+}
+
+async function runMutant(tmpRoot, mutant) {
+  const filePath = path.join(tmpRoot, mutant.file);
+  const original = readFileSync(filePath, "utf8");
+  if (!original.includes(mutant.target)) {
+    throw new Error(`Mutant "${mutant.id}" target not found in ${mutant.file}`);
+  }
+  const mutated = original.replace(mutant.target, mutant.replacement);
+  writeFileSync(filePath, mutated, "utf8");
+
+  try {
+    const { steps, env } = mutant.testCmd(tmpRoot);
+    let killed = false;
+    for (const [bin, args, cwd] of steps) {
+      const res = await spawnAsync(bin, args, cwd, env);
+      if (res.status !== 0) {
+        killed = true;
+        break;
+      }
+    }
+    return { mutant, killed };
+  } finally {
+    writeFileSync(filePath, original, "utf8");
+  }
+}
+
+const concurrency = resolveConcurrency();
+const workerRoots = [];
+const results = new Array(mutants.length);
+let nextIndex = 0;
+
 try {
-  tmpRoot = setupTempWorkspace();
+  for (let i = 0; i < concurrency; i += 1) {
+    workerRoots.push(setupTempWorkspace());
+  }
+
+  await Promise.all(
+    workerRoots.map(async (tmpRoot) => {
+      let distDirty = false;
+      while (true) {
+        const index = nextIndex;
+        if (index >= mutants.length) return;
+        nextIndex += 1;
+        const mutant = mutants[index];
+        if (mutant.pkg !== "qntgen" && distDirty) {
+          const rebuild = await spawnAsync(
+            tscBin,
+            ["-p", "tsconfig.json"],
+            path.join(tmpRoot, "packages", "qntgen"),
+          );
+          if (rebuild.status !== 0) {
+            throw new Error(`Failed to restore qntgen dist:\n${rebuild.stdout}\n${rebuild.stderr}`);
+          }
+          distDirty = false;
+        }
+        results[index] = await runMutant(tmpRoot, mutant);
+        if (mutant.pkg === "qntgen") {
+          distDirty = true;
+        }
+      }
+    }),
+  );
+
   let killed = 0;
   const survived = [];
-
-  for (const mutant of mutants) {
-    const filePath = path.join(tmpRoot, mutant.file);
-    const original = readFileSync(filePath, "utf8");
-    if (!original.includes(mutant.target)) {
-      throw new Error(`Mutant "${mutant.id}" target not found in ${mutant.file}`);
-    }
-    const mutated = original.replace(mutant.target, mutant.replacement);
-    writeFileSync(filePath, mutated, "utf8");
-
-    try {
-      const [bin, args, cwd] = mutant.testCmd(tmpRoot);
-      const res = spawnSync(bin, args, {
-        cwd,
-        encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
-      });
-      if (res.status === 0) {
-        console.log(`SURVIVED: ${mutant.id} (${mutant.file})`);
-        survived.push(mutant.id);
-      } else {
-        console.log(`KILLED:   ${mutant.id}`);
-        killed += 1;
-      }
-    } finally {
-      writeFileSync(filePath, original, "utf8");
+  for (const { mutant, killed: wasKilled } of results) {
+    if (wasKilled) {
+      console.log(`KILLED:   ${mutant.id}`);
+      killed += 1;
+    } else {
+      console.log(`SURVIVED: ${mutant.id} (${mutant.file})`);
+      survived.push(mutant.id);
     }
   }
 
@@ -389,7 +484,7 @@ try {
     process.exitCode = 1;
   }
 } finally {
-  if (tmpRoot) {
+  for (const tmpRoot of workerRoots) {
     rmSync(tmpRoot, { recursive: true, force: true });
   }
 }

@@ -51,10 +51,7 @@ void main() {
 
     await _writeGeneratedProjectPubspec(generatedProject, repoRoot);
     await _writeConformanceControls(generatedProject);
-    await _checkedProcess(Platform.resolvedExecutable, [
-      'pub',
-      'get',
-    ], workingDirectory: generatedProject.path);
+    await _dartPubGet(generatedProject.path);
     await _checkedProcess(Platform.resolvedExecutable, [
       'analyze',
     ], workingDirectory: generatedProject.path);
@@ -157,9 +154,7 @@ Future<Directory> _generateTraces(
   };
   for (final stepAction in stepActions) {
     final prefix = '${module}_$stepAction';
-    await _checkedProcess('pnpm', [
-      'exec',
-      'quint',
+    await _runQuint(repoRoot, [
       'run',
       spec.path,
       '--main',
@@ -171,7 +166,7 @@ Future<Directory> _generateTraces(
       '--max-steps=4',
       '--n-traces=1',
       '--out-itf=${p.join(directory.path, '${prefix}_{seq}.itf.json')}',
-    ], workingDirectory: repoRoot.path);
+    ]);
   }
   return directory;
 }
@@ -339,6 +334,36 @@ ItfTrace _firstTrace(String directory) {
   return decodeItfTraceJson(files.first.readAsStringSync());
 }
 ''');
+}
+
+Future<void> _dartPubGet(String workingDirectory) async {
+  final offline = await Process.run(Platform.resolvedExecutable, [
+    'pub',
+    'get',
+    '--offline',
+  ], workingDirectory: workingDirectory);
+  if (offline.exitCode == 0) return;
+  await _checkedProcess(Platform.resolvedExecutable, [
+    'pub',
+    'get',
+  ], workingDirectory: workingDirectory);
+}
+
+Future<void> _runQuint(Directory repoRoot, List<String> arguments) async {
+  final localBin = File(p.join(repoRoot.path, 'node_modules/.bin/quint'));
+  if (localBin.existsSync()) {
+    await _checkedProcess(
+      localBin.path,
+      arguments,
+      workingDirectory: repoRoot.path,
+    );
+    return;
+  }
+  await _checkedProcess('pnpm', [
+    'exec',
+    'quint',
+    ...arguments,
+  ], workingDirectory: repoRoot.path);
 }
 
 Future<void> _checkedProcess(
