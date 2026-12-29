@@ -6,7 +6,7 @@ import { getQuintVersion, runQuintCompile } from "./quint/cli.js";
 import { resolveProjectRoot, toProjectRelativePath } from "./quint/project.js";
 import type { IrDocument } from "./ir/types.js";
 import { validateIr } from "./validation/index.js";
-import { generateSwiftPackage, type SwiftPackageOutput } from "./generators/swift.js";
+import { generateSwiftFiles, type SwiftFilesOutput, type SwiftGenerationOptions } from "./generators/swift.js";
 
 export interface CompileOptions extends LowerOptions {
   main?: string;
@@ -102,7 +102,7 @@ export {
   parseJsonStrict,
 } from "./quint/json.js";
 export { computeFingerprint } from "./quint/fingerprint.js";
-export { generateSwiftPackage, type SwiftPackageOutput };
+export { generateSwiftFiles, type SwiftFilesOutput, type SwiftGenerationOptions };
 export { CompileError, formatDiagnostic, formatDiagnostics, type Diagnostic } from "./diagnostics.js";
 export {
   GENERATOR_VERSION,

@@ -190,10 +190,13 @@ for ex in "${EXAMPLES[@]}"; do
   SWIFT_MODULE="$(swift_module_name "$ex")"
   SWIFT_GEN1="$TMP_DIR/$ex-swift1"
   SWIFT_GEN2="$TMP_DIR/$ex-swift2"
-  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN1"
-  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN2"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift \
+    --out "$SWIFT_GEN1/Sources/$SWIFT_MODULE" \
+    --test-out "$SWIFT_GEN1/Tests/${SWIFT_MODULE}Tests" --swift-module "$SWIFT_MODULE"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift \
+    --out "$SWIFT_GEN2/Sources/$SWIFT_MODULE" \
+    --test-out "$SWIFT_GEN2/Tests/${SWIFT_MODULE}Tests" --swift-module "$SWIFT_MODULE"
   diff -ru "$SWIFT_GEN1" "$SWIFT_GEN2"
-  swift package dump-package --package-path "$SWIFT_GEN1" >/dev/null
   collect_swift_package "$SWIFT_GEN1" "$SWIFT_MODULE"
 
   # Deterministic Dart + harness generation & committed artifact diff check
@@ -239,11 +242,16 @@ SWIFT_ARITHMETIC_MODULE="$(swift_module_name swift_arithmetic)"
 SWIFT_ARITHMETIC_GEN1="$TMP_DIR/swift-arithmetic1"
 SWIFT_ARITHMETIC_GEN2="$TMP_DIR/swift-arithmetic2"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
-  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN1"
+  --main swift_arithmetic --target swift \
+  --out "$SWIFT_ARITHMETIC_GEN1/Sources/$SWIFT_ARITHMETIC_MODULE" \
+  --test-out "$SWIFT_ARITHMETIC_GEN1/Tests/${SWIFT_ARITHMETIC_MODULE}Tests" \
+  --swift-module "$SWIFT_ARITHMETIC_MODULE"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
-  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN2"
+  --main swift_arithmetic --target swift \
+  --out "$SWIFT_ARITHMETIC_GEN2/Sources/$SWIFT_ARITHMETIC_MODULE" \
+  --test-out "$SWIFT_ARITHMETIC_GEN2/Tests/${SWIFT_ARITHMETIC_MODULE}Tests" \
+  --swift-module "$SWIFT_ARITHMETIC_MODULE"
 diff -ru "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_GEN2"
-swift package dump-package --package-path "$SWIFT_ARITHMETIC_GEN1" >/dev/null
 collect_swift_package "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_MODULE"
 
 SWIFT_ARITHMETIC_TRACES="$TMP_DIR/traces-swift-arithmetic"
@@ -258,11 +266,16 @@ SWIFT_UNICODE_MODULE="$(swift_module_name swift_unicode_strings)"
 SWIFT_UNICODE_GEN1="$TMP_DIR/swift-unicode1"
 SWIFT_UNICODE_GEN2="$TMP_DIR/swift-unicode2"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
-  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN1"
+  --main swift_unicode_strings --target swift \
+  --out "$SWIFT_UNICODE_GEN1/Sources/$SWIFT_UNICODE_MODULE" \
+  --test-out "$SWIFT_UNICODE_GEN1/Tests/${SWIFT_UNICODE_MODULE}Tests" \
+  --swift-module "$SWIFT_UNICODE_MODULE"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
-  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN2"
+  --main swift_unicode_strings --target swift \
+  --out "$SWIFT_UNICODE_GEN2/Sources/$SWIFT_UNICODE_MODULE" \
+  --test-out "$SWIFT_UNICODE_GEN2/Tests/${SWIFT_UNICODE_MODULE}Tests" \
+  --swift-module "$SWIFT_UNICODE_MODULE"
 diff -ru "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_GEN2"
-swift package dump-package --package-path "$SWIFT_UNICODE_GEN1" >/dev/null
 collect_swift_package "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_MODULE"
 
 SWIFT_UNICODE_TRACES="$TMP_DIR/traces-swift-unicode-strings"

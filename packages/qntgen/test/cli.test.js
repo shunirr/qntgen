@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync, accessSync, constants } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, accessSync, constants, existsSync } from "node:fs";
 import path from "node:path";
 import {
   examplePath,
@@ -105,10 +105,11 @@ test("qntgen compile preserves existing output when validation fails", () => {
   }
 });
 
-test("qntgen generate emits a SwiftPM package", () => {
+test("qntgen generate emits Swift source and an optional host-app XCTest", () => {
   const temp = withTempQuintFiles({});
   try {
-    const output = path.join(temp.dir, "swift-package");
+    const sourceDirectory = path.join(temp.dir, "Sources", "MyApp", "Generated");
+    const testDirectory = path.join(temp.dir, "Tests", "MyAppTests", "Generated");
     const result = runCli([
       "generate",
       "examples/counter/specs/counter.qnt",
@@ -117,18 +118,22 @@ test("qntgen generate emits a SwiftPM package", () => {
       "--target",
       "swift",
       "--out",
-      output,
+      sourceDirectory,
+      "--test-out",
+      testDirectory,
+      "--swift-module",
+      "MyApp",
     ]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, "");
-    assert.match(readFileSync(path.join(output, "Package.swift"), "utf8"), /name: "Counter"/);
+    assert.equal(existsSync(path.join(temp.dir, "Package.swift")), false);
     assert.match(
-      readFileSync(path.join(output, "Sources", "Counter", "counter.swift"), "utf8"),
+      readFileSync(path.join(sourceDirectory, "counter.swift"), "utf8"),
       /public struct CounterMachine/,
     );
     assert.match(
-      readFileSync(path.join(output, "Tests", "CounterTests", "counter_mbt_tests.swift"), "utf8"),
-      /testOfficialQuintTracesConform/,
+      readFileSync(path.join(testDirectory, "counter_mbt_tests.swift"), "utf8"),
+      /@testable import MyApp/,
     );
   } finally {
     temp.cleanup();
@@ -150,12 +155,26 @@ test("qntgen generate requires an implemented target", () => {
   ]);
   assert.equal(unknownTarget.status, 1);
   assert.match(unknownTarget.stderr, /generate currently requires --target swift/);
+
+  const testOutputWithoutModule = runCli([
+    "generate",
+    "examples/counter/specs/counter.qnt",
+    "--target",
+    "swift",
+    "--out",
+    "/tmp/no-module-sources",
+    "--test-out",
+    "/tmp/no-module-tests",
+  ]);
+  assert.equal(testOutputWithoutModule.status, 1);
+  assert.match(testOutputWithoutModule.stderr, /--test-out requires --swift-module/);
 });
 
 test("qntgen Swift target emits byte-exact equality for Unicode strings and containers", () => {
   const temp = withTempQuintFiles({});
   try {
-    const output = path.join(temp.dir, "swift-package");
+    const sourceDirectory = path.join(temp.dir, "Sources");
+    const testDirectory = path.join(temp.dir, "Tests");
     const result = runCli([
       "generate",
       "tests/fixtures/swift/unicode_strings.qnt",
@@ -164,10 +183,14 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
       "--target",
       "swift",
       "--out",
-      output,
+      sourceDirectory,
+      "--test-out",
+      testDirectory,
+      "--swift-module",
+      "UnicodeHost",
     ]);
     assert.equal(result.status, 0, result.stderr);
-    const source = readFileSync(path.join(output, "Sources", "SwiftUnicodeStrings", "swift_unicode_strings.swift"), "utf8");
+    const source = readFileSync(path.join(sourceDirectory, "swift_unicode_strings.swift"), "utf8");
     assert.match(source, /left\.utf8\.elementsEqual\(right\.utf8\)/);
     assert.match(source, /qntgenStringEquals\(state\.plain, "é"\)/);
     assert.match(source, /recordEqual: \(state\.label == Label\(text: "é"\)\)/);
@@ -176,6 +199,7 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
     assert.match(source, /public static func == \(lhs: Caption, rhs: Caption\)/);
     assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsState, rhs: SwiftUnicodeStringsState\)/);
     assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsEvent, rhs: SwiftUnicodeStringsEvent\)/);
+    assert.match(readFileSync(path.join(testDirectory, "swift_unicode_strings_mbt_tests.swift"), "utf8"), /@testable import UnicodeHost/);
   } finally {
     temp.cleanup();
   }

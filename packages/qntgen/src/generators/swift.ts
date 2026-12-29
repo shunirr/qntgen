@@ -10,9 +10,15 @@ import type {
 } from "../ir/types.js";
 import { validateIr } from "../validation/index.js";
 
-export interface SwiftPackageOutput {
-  packageName: string;
-  files: Map<string, string>;
+export interface SwiftGenerationOptions {
+  swiftModule?: string;
+}
+
+export interface SwiftFilesOutput {
+  sourceFileName: string;
+  source: string;
+  testFileName: string;
+  test: string;
 }
 
 const swiftKeywords = new Set([
@@ -244,19 +250,27 @@ class SwiftNames {
   }
 }
 
-export function generateSwiftPackage(ir: IrDocument): SwiftPackageOutput {
+export function generateSwiftFiles(
+  ir: IrDocument,
+  options: SwiftGenerationOptions = {},
+): SwiftFilesOutput {
   const validated = validateIr(ir);
   const names = new SwiftNames(validated);
-  const swiftFile = `${names.moduleSnake}.swift`;
-  const targetDirectory = `Sources/${names.module}`;
-  const testDirectory = `Tests/${names.module}Tests`;
+  const swiftModule = options.swiftModule ?? names.module;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(swiftModule) || swiftKeywords.has(swiftModule)) {
+    throw new CompileError(
+      makeDiagnostic(
+        "E_SWIFT_MODULE_NAME",
+        `Swift module name "${swiftModule}" is not a valid Swift identifier.`,
+        { module: validated.module },
+      ),
+    );
+  }
   return {
-    packageName: names.module,
-    files: new Map([
-      ["Package.swift", emitPackageManifest(names)],
-      [`${targetDirectory}/${swiftFile}`, new SwiftEmitter(validated, names).emit()],
-      [`${testDirectory}/${names.moduleSnake}_mbt_tests.swift`, emitMbtTests(validated, names)],
-    ]),
+    sourceFileName: `${names.moduleSnake}.swift`,
+    source: new SwiftEmitter(validated, names).emit(),
+    testFileName: `${names.moduleSnake}_mbt_tests.swift`,
+    test: emitMbtTests(validated, names, swiftModule),
   };
 }
 
@@ -715,46 +729,23 @@ interface ExpressionContext {
   counter?: { value: number };
 }
 
-function emitPackageManifest(names: SwiftNames): string {
-  const tests = `${names.module}Tests`;
-  return `// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-  name: "${names.module}",
-  products: [
-    .library(name: "${names.module}", targets: ["${names.module}"]),
-  ],
-  dependencies: [
-    .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
-  ],
-  targets: [
-    .target(
-      name: "${names.module}",
-      dependencies: [.product(name: "BigInt", package: "BigInt")],
-    ),
-    .testTarget(
-      name: "${tests}",
-      dependencies: ["${names.module}", .product(name: "BigInt", package: "BigInt")],
-    ),
-  ],
-)
-`;
-}
-
-function emitMbtTests(ir: IrDocument, names: SwiftNames): string {
-  return new SwiftMbtEmitter(ir, names).emit();
+function emitMbtTests(ir: IrDocument, names: SwiftNames, swiftModule: string): string {
+  return new SwiftMbtEmitter(ir, names, swiftModule).emit();
 }
 
 class SwiftMbtEmitter {
-  constructor(private readonly ir: IrDocument, private readonly names: SwiftNames) {}
+  constructor(
+    private readonly ir: IrDocument,
+    private readonly names: SwiftNames,
+    private readonly swiftModule: string,
+  ) {}
 
   emit(): string {
     const lines = [
       "import Foundation",
       "import BigInt",
       "import XCTest",
-      `@testable import ${this.names.module}`,
+      `@testable import ${this.swiftModule}`,
       "",
       `final class ${this.names.module}MBTTests: XCTestCase {`,
       "  func testOfficialQuintTracesConform() throws {",

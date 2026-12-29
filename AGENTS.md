@@ -47,7 +47,7 @@ Instructions for contributors and coding agents working in this repository.
   - Node.js 24 (`24.16.0` verified), `pnpm` (`9.15.1`), `@informalsystems/quint` pinned to `0.35.1` (`pnpm exec quint`).
   - Java 21 for the pinned Apalache `0.62.4` bounded model checker (`pnpm exec quint verify`).
   - Dart SDK `3.11.5` via `fvm dart` (`3.41.9` Flutter / `3.11.5` Dart).
-  - Swift `6.4` on the Ubuntu `24.04` CI image; generated Swift packages pin `attaswift/BigInt` to `6.0.1`.
+  - Swift `6.4` on the Ubuntu `24.04` CI image; generated Swift targets use `attaswift/BigInt` `6.0.1`.
 - **Deterministic Compilation Only**:
   - Normal code generation (`qntgen`, `qntgen_dart`, Swift target) must NEVER call LLMs, AI APIs, or use heuristic guessing.
   - Unsupported, non-executable, or ambiguous Quint constructs must fail with structured diagnostics. Never substitute `TODO`, `null`, `true`, or empty stubs.
@@ -61,7 +61,7 @@ Instructions for contributors and coding agents working in this repository.
 ## Package Layout
 
 - `ir/`: Language-neutral Portable Model IR (`schema.json`, `SEMANTICS.md`, `VERSIONING.md`, `examples/`).
-- `packages/qntgen/`: TypeScript frontend and Swift backend (`@shunirr/qntgen` npm package, `qntgen` CLI + programmatic API; `generate --target swift` emits a SwiftPM package and MBT test).
+- `packages/qntgen/`: TypeScript frontend and Swift backend (`@shunirr/qntgen` npm package, `qntgen` CLI + programmatic API; `generate --target swift` emits app-target source and optional MBT XCTest files).
 - `packages/qntgen_dart/`: Dart code & MBT harness generator (`qntgen_dart`).
 - `packages/qntgen_mbt/`: Generic Dart MBT replay runtime (`qntgen_mbt`, zero dependency on `qntgen_dart`).
 - `examples/`: Self-contained Quint + Dart/Swift conformance examples (`counter`, `turnstile`, `swap`, `parameterized_counter`, `async_request`, `ledger`).

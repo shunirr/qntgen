@@ -13,7 +13,7 @@ Two paths start from the same Quint specification and meet only at the MBT
 replay:
 
 - the **generation path**: `.qnt` → official Quint typed JSON → Portable Model
-  IR → generated Dart or Swift package + MBT test, and
+  IR → generated Dart or Swift app-target source + MBT test, and
 - the **oracle path**: `.qnt` → official Quint simulator → ITF traces.
 
 ```mermaid
@@ -27,7 +27,7 @@ flowchart TD
         IR --> B["Dart generator (qntgen_dart)<br/>strict IR revalidation + emission"]
         B --> D["Production Dart<br/><module>.g.dart"]
         B --> H["MBT harness<br/><module>.mbt.g.dart + _mbt_test.dart"]
-        IR --> SW["Swift backend (qntgen generate --target swift)<br/>strict IR revalidation + SwiftPM emission"]
+        IR --> SW["Swift backend (qntgen generate --target swift)<br/>strict IR revalidation + app-target source emission"]
         SW --> SD["Production Swift<br/>immutable types + reducer"]
         SW --> SH["Generated XCTest<br/>strict ITF decoder + replay"]
     end

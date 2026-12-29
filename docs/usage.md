@@ -277,25 +277,53 @@ generator version.
 
 ## Swift target
 
-The TypeScript CLI also generates a complete SwiftPM package from the same
-Quint source. It includes immutable model types, a pure reducer, and an XCTest
-that strictly decodes and replays official Quint ITF traces. Quint `int`
-values use `BigInt` from `attaswift/BigInt` 6.0.1 so generated state and
-arithmetic retain arbitrary precision.
+The TypeScript CLI emits Swift source into an existing app target, matching the
+Dart generator's app-local output. It writes immutable model types and a pure
+reducer to `--out`. If `--test-out` is provided, it also writes an XCTest file
+that strictly decodes and replays official Quint ITF traces. `--swift-module`
+sets the host module imported by that test file. No separate `Package.swift` is
+generated.
+
+Quint `int` values use `BigInt` from `attaswift/BigInt` 6.0.1, so add that
+package product to the host app target and, when generated MBT tests are
+enabled, to its test target as well.
 
 ```sh
 node packages/qntgen/dist/cli/index.js generate \
   examples/counter/specs/counter.qnt --main counter \
-  --target swift --out build/counter-swift
+  --target swift \
+  --out Sources/MyApp/Generated \
+  --test-out Tests/MyAppTests/Generated \
+  --swift-module MyApp
 
 # Generate traces with the official Quint simulator (Step 4 above), then replay:
-QUINT_MBT_TRACE_DIR=build/traces swift test --package-path build/counter-swift
+QUINT_MBT_TRACE_DIR=build/traces swift test
+```
+
+For SwiftPM, add the dependency and product to the host manifest:
+
+```swift
+dependencies: [
+  .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
+],
+targets: [
+  .target(
+    name: "MyApp",
+    dependencies: [.product(name: "BigInt", package: "BigInt")],
+  ),
+  .testTarget(
+    name: "MyAppTests",
+    dependencies: ["MyApp", .product(name: "BigInt", package: "BigInt")],
+  ),
+],
 ```
 
 The generated test requires at least one `.json` trace and checks the initial
-state, each transition, and action coverage. Set `QUINT_MBT_TRACE_DIR_COUNTER`
-to override the directory for a generated `counter` test when a Swift package
-contains more than one model. The generated `Package.swift` pins BigInt.
+state, every transition, and action coverage. Set
+`QUINT_MBT_TRACE_DIR_COUNTER` to override the directory for a generated
+`counter` test when the host package contains multiple generated models. Omit
+`--test-out` to generate production source only; `--swift-module` is then not
+needed.
 
 The Swift generator revalidates Portable Model IR before writing output. Name
 collisions after Swift identifier conversion fail with
