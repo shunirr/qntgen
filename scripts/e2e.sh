@@ -172,6 +172,7 @@ swift_module_name() {
     ledger) echo "Ledger" ;;
     swift_arithmetic) echo "SwiftArithmetic" ;;
     swift_unicode_strings) echo "SwiftUnicodeStrings" ;;
+    swift_hasher_field) echo "SwiftHasherField" ;;
     *) return 1 ;;
   esac
 }
@@ -298,6 +299,24 @@ pnpm exec quint run "$SWIFT_UNICODE_SPEC" --main swift_unicode_strings --mbt \
   --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
   --out-itf="$SWIFT_UNICODE_TRACES/{seq}.itf.json"
 
+echo "==> Swift backend: fields named hasher do not shadow the hash parameter"
+SWIFT_HASHER_SPEC="tests/fixtures/swift/hasher_field.qnt"
+SWIFT_HASHER_MODULE="$(swift_module_name swift_hasher_field)"
+SWIFT_HASHER_GEN1="$TMP_DIR/swift-hasher1"
+SWIFT_HASHER_GEN2="$TMP_DIR/swift-hasher2"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_HASHER_SPEC" \
+  --main swift_hasher_field --target swift \
+  --out "$SWIFT_HASHER_GEN1/Sources/$SWIFT_HASHER_MODULE" \
+  --test-out "$SWIFT_HASHER_GEN1/Tests/${SWIFT_HASHER_MODULE}Tests" \
+  --swift-module "$SWIFT_HASHER_MODULE"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_HASHER_SPEC" \
+  --main swift_hasher_field --target swift \
+  --out "$SWIFT_HASHER_GEN2/Sources/$SWIFT_HASHER_MODULE" \
+  --test-out "$SWIFT_HASHER_GEN2/Tests/${SWIFT_HASHER_MODULE}Tests" \
+  --swift-module "$SWIFT_HASHER_MODULE"
+diff -ru "$SWIFT_HASHER_GEN1" "$SWIFT_HASHER_GEN2"
+collect_swift_package "$SWIFT_HASHER_GEN1" "$SWIFT_HASHER_MODULE"
+
 echo "==> SwiftPM build plugin: generated code stays in build output and models coexist"
 SWIFT_PLUGIN_APP="$TMP_DIR/swift-plugin-app"
 SWIFT_PLUGIN_PACKAGE_ID="${REPO_ROOT##*/}"
@@ -385,6 +404,7 @@ let package = Package(
     .target(name: "Ledger", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "SwiftArithmetic", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "SwiftUnicodeStrings", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "SwiftHasherField", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "CounterTests", dependencies: ["Counter", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "TurnstileTests", dependencies: ["Turnstile", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwapTests", dependencies: ["Swap", .product(name: "BigInt", package: "BigInt")]),
@@ -393,6 +413,7 @@ let package = Package(
     .testTarget(name: "LedgerTests", dependencies: ["Ledger", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwiftArithmeticTests", dependencies: ["SwiftArithmetic", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwiftUnicodeStringsTests", dependencies: ["SwiftUnicodeStrings", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "SwiftHasherFieldTests", dependencies: ["SwiftHasherField", .product(name: "BigInt", package: "BigInt")]),
   ],
 )
 SWIFT_PACKAGE

@@ -381,7 +381,7 @@ class SwiftEmitter {
       );
       lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
       for (const field of type.fields) {
-        lines.push(`    ${this.hashStatement(field.type, this.recordField(type.id, field.name))}`);
+        lines.push(`    ${this.hashStatement(field.type, `self.${this.recordField(type.id, field.name)}`)}`);
       }
       lines.push("  }", "}");
       return lines.join("\n");
@@ -474,7 +474,7 @@ class SwiftEmitter {
     );
     lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
     for (const field of this.ir.state) {
-      lines.push(`    ${this.hashStatement(field.type, this.stateField(field.id))}`);
+      lines.push(`    ${this.hashStatement(field.type, `self.${this.stateField(field.id)}`)}`);
     }
     lines.push("  }", "}");
     return lines.join("\n");

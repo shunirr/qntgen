@@ -260,8 +260,8 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
     assert.match(source, /public enum SwiftUnicodeStringsEvent: Hashable, Sendable/);
     assert.match(source, /public enum SwiftUnicodeStringsTransition: Hashable, Sendable/);
     assert.match(source, /public struct SwiftUnicodeStringsMachine: Hashable, Sendable/);
-    assert.match(source, /hasher\.combine\(Array\(text\.utf8\)\)/);
-    assert.match(source, /hasher\.combine\(Array\(plain\.utf8\)\)/);
+    assert.match(source, /hasher\.combine\(Array\(self\.text\.utf8\)\)/);
+    assert.match(source, /hasher\.combine\(Array\(self\.plain\.utf8\)\)/);
     assert.match(source, /hasher\.combine\(Array\(_qntgenHash0\.utf8\)\)/);
     assert.match(source, /public static func == \(lhs: Label, rhs: Label\)/);
     assert.match(source, /public static func == \(lhs: Caption, rhs: Caption\)/);
@@ -272,6 +272,35 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
     const testSource = readFileSync(path.join(testDirectory, "swift_unicode_strings_mbt_tests.swift"), "utf8");
     assert.match(testSource, /let allowUncovered = false \|\| ProcessInfo\.processInfo\.environment\["QUINT_MBT_ALLOW_UNCOVERED"\] == "true"/);
     assert.match(testSource, /if !allowUncovered \{/);
+  } finally {
+    temp.cleanup();
+  }
+});
+
+test("qntgen Swift hashing qualifies fields that shadow hasher", () => {
+  const temp = withTempQuintFiles({});
+  try {
+    const sourceDirectory = path.join(temp.dir, "Sources");
+    const testDirectory = path.join(temp.dir, "Tests");
+    const result = runCli([
+      "generate",
+      "tests/fixtures/swift/hasher_field.qnt",
+      "--main",
+      "swift_hasher_field",
+      "--target",
+      "swift",
+      "--out",
+      sourceDirectory,
+      "--test-out",
+      testDirectory,
+      "--swift-module",
+      "HasherHost",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const source = readFileSync(path.join(sourceDirectory, "swift_hasher_field.swift"), "utf8");
+    assert.match(source, /hasher\.combine\(Array\(self\.hasher\.utf8\)\)/);
+    assert.doesNotMatch(source, /hasher\.combine\(Array\(hasher\.utf8\)\)/);
+    assert.match(source, /hasher\.combine\(self\.box\)/);
   } finally {
     temp.cleanup();
   }
