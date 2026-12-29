@@ -132,7 +132,7 @@ approximated. Determinism is then made *observable* via provenance metadata
 with:
 
 ```sh
-pnpm --filter qntgen typecheck && pnpm --filter qntgen test   # frontend
+pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test   # frontend
 (cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
 (cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
 bash scripts/e2e.sh                                                          # full generation + oracle + replay

@@ -21,10 +21,10 @@ Protocol Buffers gave you one source of truth for data structures; qntgen gives 
 
 | Package | Language / distribution | Location | Responsibility |
 | --- | --- | --- | --- |
-| `qntgen` | TypeScript / npm (planned) | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
+| `@shunirr/qntgen` | TypeScript / npm | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
 | Portable Model IR | JSON Schema + specification | [`ir/`](ir) | Language-neutral public contract: `schema.json`, executable semantics (`SEMANTICS.md`), versioning & provenance (`VERSIONING.md`), example IR documents |
-| `qntgen_dart` | Dart / pub.dev (planned) | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
-| `qntgen_mbt` | Dart / pub.dev (planned) | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
+| `qntgen_dart` | Dart / pub.dev | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
+| `qntgen_mbt` | Dart / pub.dev | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
 
 Supporting directories: [`examples/`](examples) (self-contained Quint + Dart conformance examples such as [`examples/counter`](examples/counter)), [`tests/`](tests) (fixtures, conformance tests, mutation negative controls), [`scripts/`](scripts) (developer scripts including the end-to-end conformance run), and [`docs/`](docs).
 
@@ -54,7 +54,7 @@ Step by step, using the `examples/counter` specification (see [`docs/usage.md`](
 
 ```sh
 # 1) Type-check and subset-check the spec (writes nothing):
-pnpm --filter qntgen build
+pnpm --filter @shunirr/qntgen build
 node packages/qntgen/dist/cli/index.js check examples/counter/specs/counter.qnt --main counter
 
 # 2) Lower the spec to Portable Model IR:
@@ -89,7 +89,7 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 
 ```sh
 # TypeScript frontend (typecheck + tests)
-pnpm --filter qntgen typecheck && pnpm --filter qntgen test
+pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test
 
 # Dart MBT runtime
 cd packages/qntgen_mbt && fvm dart analyze \

@@ -97,7 +97,7 @@ function setupTempWorkspace() {
   }
 
   // Baseline build + pub get in temp workspace.
-  runChecked("pnpm", ["--filter", "qntgen", "build"], tmpRoot);
+  runChecked("pnpm", ["--filter", "@shunirr/qntgen", "build"], tmpRoot);
   for (const dartPkg of ["qntgen_mbt", "qntgen_dart"]) {
     const pkgDir = path.join(tmpRoot, "packages", dartPkg);
     runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get", "--enforce-lockfile"], pkgDir);
@@ -116,7 +116,7 @@ const mutants = [
     replacement: "        if (false && keys.has(key)) {",
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
       tmpRoot,
     ],
   },
@@ -128,7 +128,7 @@ const mutants = [
     replacement: "  useNativeBigInt: false,\n  alwaysParseAsBig: false,",
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/lowering.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/lowering.test.js"],
       tmpRoot,
     ],
   },
@@ -140,7 +140,7 @@ const mutants = [
     replacement: `      contextKind: "initial",\n      definitionName: String(decl.name),\n      params: new Map(),\n      locals: new Map(),\n      allowStateRefs: true,`,
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
       tmpRoot,
     ],
   },
@@ -152,7 +152,7 @@ const mutants = [
     replacement: '    // mutated: skipped checkCoverage(updates)',
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
       tmpRoot,
     ],
   },
@@ -164,7 +164,7 @@ const mutants = [
     replacement: "        if (false && branchMode) {",
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-compile.test.js"],
       tmpRoot,
     ],
   },
@@ -176,7 +176,7 @@ const mutants = [
     replacement: "        if (false) {",
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
       tmpRoot,
     ],
   },
@@ -188,7 +188,7 @@ const mutants = [
     replacement: "        if (false) {",
     testCmd: (tmpRoot) => [
       "sh",
-      ["-c", "pnpm --filter qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
+      ["-c", "pnpm --filter @shunirr/qntgen build && node --test packages/qntgen/test/negative-validate.test.js"],
       tmpRoot,
     ],
   },

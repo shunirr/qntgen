@@ -77,7 +77,7 @@ and approves the final dry-run artifacts.
    ```sh
    node scripts/verify_supply_chain.mjs
    gh actions-lock --verify --fail-on-warning
-   pnpm --filter qntgen typecheck && pnpm --filter qntgen test
+   pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test
    (cd packages/qntgen_mbt && fvm dart pub get --enforce-lockfile && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
    (cd packages/qntgen_dart && fvm dart pub get --enforce-lockfile && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
    bash scripts/e2e.sh
@@ -101,7 +101,7 @@ and approves the final dry-run artifacts.
    npm (from `packages/qntgen`):
 
    ```sh
-   pnpm --filter qntgen build && (cd packages/qntgen && npm pack --dry-run)
+   pnpm --filter @shunirr/qntgen build && (cd packages/qntgen && npm pack --dry-run)
    ```
 
    pub.dev (per Dart package; run inside each package directory):
@@ -121,7 +121,8 @@ and approves the final dry-run artifacts.
    tag to the maintainer. Only after explicit approval:
 
    ```sh
-   # npm (packages/qntgen, after pnpm --filter qntgen build; pass --provenance from OIDC-enabled CI):
+   # npm (`@shunirr/qntgen`, packages/qntgen, after pnpm --filter @shunirr/qntgen build;
+   # pass --provenance from OIDC-enabled CI):
    (cd packages/qntgen && npm pack && npm publish --provenance --access public)
 
    # pub.dev (each package, with publish_to: none removed where applicable):

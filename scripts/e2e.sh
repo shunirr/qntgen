@@ -25,8 +25,8 @@ echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
 node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
 
 echo "==> 1. Frontend typecheck & unit/PBT/regression tests"
-pnpm --filter qntgen typecheck
-pnpm --filter qntgen test
+pnpm --filter @shunirr/qntgen typecheck
+pnpm --filter @shunirr/qntgen test
 
 echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted MbtCampaignMachine)"
 (

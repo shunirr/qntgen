@@ -40,7 +40,7 @@ Initial release.
   `docs/supported-subset.md`.
 - New diagnostics: `E_INCOMPLETE_MATCH`, `E_UNKNOWN_TAG`, and
   `E_INVALID_MATCH_BINDING` for variant-match validation.
-- **`qntgen` 0.1.0** (TypeScript, `packages/qntgen`) —
+- **`@shunirr/qntgen` 0.1.0** (TypeScript, `packages/qntgen`) —
   deterministic frontend and CLI:
   - `qntgen check <input.qnt>` — Quint type/subset checking without
     writing output.

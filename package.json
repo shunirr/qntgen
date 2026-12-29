@@ -9,9 +9,9 @@
     }
   },
   "scripts": {
-    "build": "pnpm --filter qntgen build",
-    "test:frontend": "pnpm --filter qntgen test",
-    "lint:frontend": "pnpm --filter qntgen typecheck",
+    "build": "pnpm --filter @shunirr/qntgen build",
+    "test:frontend": "pnpm --filter @shunirr/qntgen test",
+    "lint:frontend": "pnpm --filter @shunirr/qntgen typecheck",
     "verify:supply-chain": "node scripts/verify_supply_chain.mjs",
     "e2e": "bash scripts/e2e.sh"
   },

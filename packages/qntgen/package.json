@@ -1,6 +1,9 @@
 {
-  "name": "qntgen",
+  "name": "@shunirr/qntgen",
   "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Deterministic Quint to Portable Model IR frontend and CLI",
   "license": "MIT",
   "repository": {

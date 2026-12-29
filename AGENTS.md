@@ -28,7 +28,7 @@ Instructions for contributors and coding agents working in this repository.
 
 ## Verification Commands
 
-- Frontend: `pnpm --filter qntgen typecheck && pnpm --filter qntgen test`
+- Frontend: `pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test`
 - Dart MBT runtime: `cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test`
 - Dart codegen: `cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test`
 - Full E2E: `bash scripts/e2e.sh`

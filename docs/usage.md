@@ -18,7 +18,7 @@ Install exactly the pinned toolchain:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter qntgen build   # produces packages/qntgen/dist/
+pnpm --filter @shunirr/qntgen build   # produces packages/qntgen/dist/
 ```
 
 The npm and pub.dev packages are not published yet, so this guide invokes the
