@@ -87,6 +87,7 @@ TMP_DIR="$(mktemp -d)"
 APALACHE_PID=""
 APALACHE_PORT=""
 QNTGEN_BUILT=0
+QUINT_EVALUATOR_READY=0
 GENERATE_DILL=""
 SWIFT_ROOT="$TMP_DIR/swift-conformance"
 mkdir -p "$SWIFT_ROOT/Sources" "$SWIFT_ROOT/Tests"
@@ -104,6 +105,13 @@ ensure_qntgen_built() {
   if [ "$QNTGEN_BUILT" -eq 0 ]; then
     pnpm --filter @shunirr/qntgen build
     QNTGEN_BUILT=1
+  fi
+}
+
+ensure_quint_evaluator() {
+  if [ "$QUINT_EVALUATOR_READY" -eq 0 ]; then
+    node "$REPO_ROOT/scripts/install_quint_evaluator.mjs"
+    QUINT_EVALUATOR_READY=1
   fi
 }
 
@@ -222,6 +230,8 @@ run_frontend_suite() {
   echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
   node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
 
+  ensure_quint_evaluator
+
   echo "==> 1. Frontend typecheck & unit/PBT/regression tests"
   pnpm --filter @shunirr/qntgen typecheck
   pnpm --filter @shunirr/qntgen test
@@ -230,6 +240,7 @@ run_frontend_suite() {
 
 run_dart_packages_suite() {
   ensure_qntgen_built
+  ensure_quint_evaluator
 
   echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted MbtCampaignMachine)"
   (
@@ -263,6 +274,7 @@ run_dart_packages_suite() {
 
 run_formal_specs_suite() {
   ensure_qntgen_built
+  ensure_quint_evaluator
   ensure_generate_kernel
 
   echo "==> 4. Formal specs & self-hosting verification"
@@ -337,6 +349,7 @@ run_formal_specs_suite() {
 
 run_examples_dart_suite() {
   ensure_qntgen_built
+  ensure_quint_evaluator
   ensure_generate_kernel
   start_apalache_server
 
@@ -425,6 +438,7 @@ check_swift_prereqs() {
 
 run_swift_suite() {
   ensure_qntgen_built
+  ensure_quint_evaluator
 
   for ex in "${EXAMPLES[@]}"; do
     echo "==> Swift backend: example $ex"
@@ -675,6 +689,7 @@ SWIFT_USAGE_TEST
 
 run_mutation_suite() {
   ensure_qntgen_built
+  ensure_quint_evaluator
 
   if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
     echo "==> 7. Generated-code mutation negative control tests"
