@@ -23,7 +23,7 @@ pnpm install --frozen-lockfile
 pnpm --filter @shunirr/qntgen build   # produces packages/qntgen/dist/
 ```
 
-The registries currently serve npm `@shunirr/qntgen@0.2.0` and pub.dev
+The registries currently serve npm `@shunirr/qntgen@0.2.1` and pub.dev
 `qntgen_dart@0.1.0` / `qntgen_mbt@0.1.0`:
 
 ```sh
@@ -34,9 +34,8 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.0` release added Swift support, including the Swift plugin
-workflow below. An npm `0.2.1` release with Swift plugin and generated-code
-fixes is prepared but not published yet; the workflow below applies to `0.2.1`.
+The npm `0.2.1` release includes the Swift target and build plugin, including
+the Swift plugin workflow below and the Xcode plugin and generated-code fixes.
 
 The repository-local workflow below invokes workspace sources directly
 (`node packages/qntgen/dist/cli/index.js` and
@@ -289,8 +288,7 @@ source. The plugin invokes the qntgen npm CLI during the app and test target
 builds; generated `.swift` files go to SwiftPM's build directory and do not
 need to be committed.
 
-After the npm `0.2.1` release is published, install Node.js 24,
-`@shunirr/qntgen@0.2.1`, and its peer dependency
+Install Node.js 24, `@shunirr/qntgen@0.2.1`, and its peer dependency
 `@informalsystems/quint` 0.35.1 in the app repository. The plugin does not download tools while building. It
 looks for the local npm installation at `node_modules/@shunirr/qntgen` and
 Quint at `node_modules/.bin/quint`.

@@ -44,7 +44,7 @@ Use exactly these versions; the toolchain is pinned so that regeneration is repr
 
 ## Quickstart
 
-Currently published packages (npm v0.2.0, pub.dev v0.1.0):
+Currently published packages (npm v0.2.1, pub.dev v0.1.0):
 
 ```sh
 # Frontend CLI + library (executable name is `qntgen`)
@@ -55,10 +55,9 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.0` release added the Swift target and build plugin. An npm
-`0.2.1` release with Swift plugin and generated-code fixes is prepared but not
-published yet, so the registry install above currently resolves to `0.2.0`.
-The pub.dev packages remain at `0.1.0` in this npm-only release.
+The npm `0.2.1` release includes Swift plugin and generated-code fixes on top
+of the `0.2.0` Swift target and build plugin. The pub.dev packages remain at
+`0.1.0` in this npm-only release.
 
 In this repository:
 
@@ -207,10 +206,9 @@ module imports remain **not supported** — see
 [`docs/quint-coverage.md`](docs/quint-coverage.md).
 
 The current npm release is
-[`@shunirr/qntgen@0.2.0`](https://www.npmjs.com/package/@shunirr/qntgen), which
-adds the Swift target and build plugin; an npm `0.2.1` release with Swift
-plugin and generated-code fixes is prepared but not published yet.
-[`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
+[`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen), which
+includes the Swift target and build plugin plus Swift plugin and generated-code
+fixes. [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
 [`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt) remain the current
 pub.dev releases. Release details are in [`docs/release.md`](docs/release.md).
 
