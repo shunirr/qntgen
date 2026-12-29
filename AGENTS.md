@@ -45,6 +45,7 @@ Instructions for contributors and coding agents working in this repository.
 
 - **Pinned Toolchain**:
   - Node.js 24 (`24.16.0` verified), `pnpm` (`9.15.1`), `@informalsystems/quint` pinned to `0.35.1` (`pnpm exec quint`).
+  - Java 21 for the pinned Apalache `0.62.4` bounded model checker (`pnpm exec quint verify`).
   - Dart SDK `3.11.5` via `fvm dart` (`3.41.9` Flutter / `3.11.5` Dart).
 - **Deterministic Compilation Only**:
   - Normal code generation (`qntgen`, `qntgen_dart`) must NEVER call LLMs, AI APIs, or use heuristic guessing.
@@ -83,4 +84,4 @@ When adding or changing supported Quint constructs, keep these synchronized:
 - Dart MBT runtime: `cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test`
 - Dart codegen: `cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test`
 - Supply chain: `node scripts/verify_supply_chain.mjs`
-- Full E2E: `bash scripts/e2e.sh`
+- Full E2E, including Apalache checks through 10 steps: `bash scripts/e2e.sh` (requires Java 21)

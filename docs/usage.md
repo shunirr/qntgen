@@ -14,6 +14,7 @@ Install exactly the pinned toolchain:
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` (installed by `pnpm install`; run via `pnpm exec quint`) |
+| Java | `21` (required for Apalache checks in the full E2E suite) |
 | Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 ```sh
@@ -46,7 +47,9 @@ pnpm exec quint run examples/counter/specs/counter.qnt --main counter --max-step
 ```
 
 Invariants and temporal properties are verified **here**, with Quint — they are
-not compiled into the generated implementation.
+not compiled into the generated implementation. `quint run` checks sampled
+executions; the full E2E suite also uses Apalache to check bounded executions
+through 10 steps.
 
 ## Step 1 — Check types and the supported subset
 

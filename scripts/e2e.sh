@@ -47,17 +47,32 @@ echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
 )
 
 echo "==> 4. Formal specs & self-hosting verification"
+node "$REPO_ROOT/scripts/install_apalache.mjs"
+
+verify_quint() {
+  printf 'Apalache bounded check: %s through 10 steps\n' "$1"
+  pnpm exec quint verify "$@" --apalache-version=0.62.4 --max-steps=10 --verbosity=0
+}
+
 pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol \
   --invariants mismatchesNonnegative countersNonnegative passedImpliesNoMismatches \
     failedImpliesMismatch rejectedImpliesMismatch protocolErrorImpliesMismatch \
     passedOnlyAfterAllTraces \
   --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+verify_quint "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol \
+  --invariants mismatchesNonnegative countersNonnegative passedImpliesNoMismatches \
+    failedImpliesMismatch rejectedImpliesMismatch protocolErrorImpliesMismatch \
+    passedOnlyAfterAllTraces
 
 pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign \
   --invariants countersNonnegative completedWithinTotal mismatchesWithinCompleted \
     inTraceImpliesRunning idleIsZero runningHasTraces passedImpliesClean \
     failedOnlyAfterAllTraces terminalNotInTrace \
   --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+verify_quint "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign \
+  --invariants countersNonnegative completedWithinTotal mismatchesWithinCompleted \
+    inTraceImpliesRunning idleIsZero runningHasTraces passedImpliesClean \
+    failedOnlyAfterAllTraces terminalNotInTrace
 
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --out "$TMP_DIR/mbt_replay_protocol.ir.json"
 (
@@ -134,6 +149,7 @@ for ex in "${EXAMPLES[@]}"; do
 
   # Official Quint invariant / simulation check
   pnpm exec quint run "$SPEC_ABS" --main "$ex" --invariant="$EX_INV" --max-steps=30 --seed=0x42 --max-samples=100
+  verify_quint "$SPEC_ABS" --main "$ex" --invariants "$EX_INV"
 
   # Frontend check & deterministic IR compilation
   node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" check "$SPEC_REL" --main "$ex"
