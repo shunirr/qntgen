@@ -61,6 +61,15 @@ enum QntgenPluginRunner {
     process.executableURL = nodeURL
     process.arguments = command
     process.currentDirectoryURL = rootURL
+    var processEnvironment = ProcessInfo.processInfo.environment
+    let nodeDirectory = nodeURL.deletingLastPathComponent().path
+    let inheritedPath = processEnvironment["PATH"] ?? ""
+    if !inheritedPath.split(separator: ":").contains(where: { String($0) == nodeDirectory }) {
+      processEnvironment["PATH"] = inheritedPath.isEmpty
+        ? nodeDirectory
+        : nodeDirectory + ":" + inheritedPath
+    }
+    process.environment = processEnvironment
     process.standardOutput = FileHandle.standardOutput
     process.standardError = FileHandle.standardError
     try process.run()
