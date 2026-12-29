@@ -186,14 +186,17 @@ for ex in "${EXAMPLES[@]}"; do
   node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.2.json"
   cmp -s "$TMP_DIR/$ex.ir.1.json" "$TMP_DIR/$ex.ir.2.json"
 
-  # Deterministic Swift package generation and manifest validation.
+  # Deterministic Swift app-target source and XCTest generation.
   SWIFT_MODULE="$(swift_module_name "$ex")"
   SWIFT_GEN1="$TMP_DIR/$ex-swift1"
   SWIFT_GEN2="$TMP_DIR/$ex-swift2"
-  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN1"
-  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN2"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift \
+    --out "$SWIFT_GEN1/Sources/$SWIFT_MODULE" \
+    --test-out "$SWIFT_GEN1/Tests/${SWIFT_MODULE}Tests" --swift-module "$SWIFT_MODULE"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift \
+    --out "$SWIFT_GEN2/Sources/$SWIFT_MODULE" \
+    --test-out "$SWIFT_GEN2/Tests/${SWIFT_MODULE}Tests" --swift-module "$SWIFT_MODULE"
   diff -ru "$SWIFT_GEN1" "$SWIFT_GEN2"
-  swift package dump-package --package-path "$SWIFT_GEN1" >/dev/null
   collect_swift_package "$SWIFT_GEN1" "$SWIFT_MODULE"
 
   # Deterministic Dart + harness generation & committed artifact diff check
@@ -239,11 +242,16 @@ SWIFT_ARITHMETIC_MODULE="$(swift_module_name swift_arithmetic)"
 SWIFT_ARITHMETIC_GEN1="$TMP_DIR/swift-arithmetic1"
 SWIFT_ARITHMETIC_GEN2="$TMP_DIR/swift-arithmetic2"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
-  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN1"
+  --main swift_arithmetic --target swift \
+  --out "$SWIFT_ARITHMETIC_GEN1/Sources/$SWIFT_ARITHMETIC_MODULE" \
+  --test-out "$SWIFT_ARITHMETIC_GEN1/Tests/${SWIFT_ARITHMETIC_MODULE}Tests" \
+  --swift-module "$SWIFT_ARITHMETIC_MODULE"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
-  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN2"
+  --main swift_arithmetic --target swift \
+  --out "$SWIFT_ARITHMETIC_GEN2/Sources/$SWIFT_ARITHMETIC_MODULE" \
+  --test-out "$SWIFT_ARITHMETIC_GEN2/Tests/${SWIFT_ARITHMETIC_MODULE}Tests" \
+  --swift-module "$SWIFT_ARITHMETIC_MODULE"
 diff -ru "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_GEN2"
-swift package dump-package --package-path "$SWIFT_ARITHMETIC_GEN1" >/dev/null
 collect_swift_package "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_MODULE"
 
 SWIFT_ARITHMETIC_TRACES="$TMP_DIR/traces-swift-arithmetic"
@@ -258,11 +266,16 @@ SWIFT_UNICODE_MODULE="$(swift_module_name swift_unicode_strings)"
 SWIFT_UNICODE_GEN1="$TMP_DIR/swift-unicode1"
 SWIFT_UNICODE_GEN2="$TMP_DIR/swift-unicode2"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
-  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN1"
+  --main swift_unicode_strings --target swift \
+  --out "$SWIFT_UNICODE_GEN1/Sources/$SWIFT_UNICODE_MODULE" \
+  --test-out "$SWIFT_UNICODE_GEN1/Tests/${SWIFT_UNICODE_MODULE}Tests" \
+  --swift-module "$SWIFT_UNICODE_MODULE"
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
-  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN2"
+  --main swift_unicode_strings --target swift \
+  --out "$SWIFT_UNICODE_GEN2/Sources/$SWIFT_UNICODE_MODULE" \
+  --test-out "$SWIFT_UNICODE_GEN2/Tests/${SWIFT_UNICODE_MODULE}Tests" \
+  --swift-module "$SWIFT_UNICODE_MODULE"
 diff -ru "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_GEN2"
-swift package dump-package --package-path "$SWIFT_UNICODE_GEN1" >/dev/null
 collect_swift_package "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_MODULE"
 
 SWIFT_UNICODE_TRACES="$TMP_DIR/traces-swift-unicode-strings"
@@ -270,6 +283,75 @@ mkdir -p "$SWIFT_UNICODE_TRACES"
 pnpm exec quint run "$SWIFT_UNICODE_SPEC" --main swift_unicode_strings --mbt \
   --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
   --out-itf="$SWIFT_UNICODE_TRACES/{seq}.itf.json"
+
+echo "==> SwiftPM build plugin: generated code stays in build output and models coexist"
+SWIFT_PLUGIN_APP="$TMP_DIR/swift-plugin-app"
+SWIFT_PLUGIN_PACKAGE_ID="${REPO_ROOT##*/}"
+mkdir -p "$SWIFT_PLUGIN_APP/Specs" "$SWIFT_PLUGIN_APP/Sources/PluginSmokeApp" "$SWIFT_PLUGIN_APP/Tests/PluginSmokeAppTests"
+cp "$REPO_ROOT/examples/ledger/specs/ledger.qnt" "$SWIFT_PLUGIN_APP/Specs/ledger.qnt"
+sed 's/^module ledger {/module ledger_copy {/' "$REPO_ROOT/examples/ledger/specs/ledger.qnt" \
+  > "$SWIFT_PLUGIN_APP/Specs/ledger_copy.qnt"
+cat > "$SWIFT_PLUGIN_APP/qntgen.json" <<'QNTGEN_CONFIG'
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "input": "Specs/ledger.qnt",
+      "main": "ledger",
+      "sourceTarget": "PluginSmokeApp",
+      "testTarget": "PluginSmokeAppTests",
+      "swiftModule": "PluginSmokeApp"
+    },
+    {
+      "input": "Specs/ledger_copy.qnt",
+      "main": "ledger_copy",
+      "sourceTarget": "PluginSmokeApp",
+      "testTarget": "PluginSmokeAppTests",
+      "swiftModule": "PluginSmokeApp"
+    }
+  ]
+}
+QNTGEN_CONFIG
+cat > "$SWIFT_PLUGIN_APP/Package.swift" <<SWIFT_PLUGIN_PACKAGE
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "QntgenPluginSmoke",
+  dependencies: [
+    .package(path: "$REPO_ROOT"),
+    .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
+  ],
+  targets: [
+    .target(
+      name: "PluginSmokeApp",
+      dependencies: [.product(name: "BigInt", package: "BigInt")],
+      plugins: [.plugin(name: "QntgenBuildPlugin", package: "$SWIFT_PLUGIN_PACKAGE_ID")],
+    ),
+    .testTarget(
+      name: "PluginSmokeAppTests",
+      dependencies: ["PluginSmokeApp", .product(name: "BigInt", package: "BigInt")],
+      plugins: [.plugin(name: "QntgenBuildPlugin", package: "$SWIFT_PLUGIN_PACKAGE_ID")],
+    ),
+  ],
+)
+SWIFT_PLUGIN_PACKAGE
+cat > "$SWIFT_PLUGIN_APP/Sources/PluginSmokeApp/placeholder.swift" <<'SWIFT_APP_SOURCE'
+public enum PluginSmokeAppMarker {}
+SWIFT_APP_SOURCE
+cat > "$SWIFT_PLUGIN_APP/Tests/PluginSmokeAppTests/GeneratedModelsTest.swift" <<'SWIFT_APP_TEST'
+import XCTest
+import PluginSmokeApp
+
+final class GeneratedModelsTest: XCTestCase {
+  func testModelsWithSharedQuintNamesCompileInOneTarget() {
+    _ = LedgerModel.LedgerMachine().initial()
+    _ = LedgerCopyModel.LedgerCopyMachine().initial()
+  }
+}
+SWIFT_APP_TEST
+QNTGEN_CLI="$REPO_ROOT/packages/qntgen/dist/cli/index.js" \
+  swift test --package-path "$SWIFT_PLUGIN_APP" --jobs 2
 
 cat > "$SWIFT_ROOT/Package.swift" <<'SWIFT_PACKAGE'
 // swift-tools-version: 6.0

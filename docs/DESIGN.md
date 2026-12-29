@@ -47,7 +47,7 @@ flowchart TD
     B --> D["Generated Dart"]
     B --> H["Generated MBT harness"]
     IR --> SW["Swift backend"]
-    SW --> SD["Generated SwiftPM model"]
+    SW --> SD["Generated Swift build output"]
     SW --> ST["Generated XCTest replay"]
     Q --> S["Official Quint simulator"]
     S --> T["ITF traces and MBT metadata"]
@@ -70,13 +70,13 @@ Monorepo で開発し、npm と pub.dev に独立したパッケージとして�
 
 | 仮称 | 言語・配布先 | 責務 |
 |---|---|---|
-| qntgen frontend / Swift backend | TypeScript / npm | CLI、公式 Quint 呼び出し、サブセット検証、IR lowering、SwiftPM + XCTest 生成 |
+| qntgen frontend / Swift backend | TypeScript / npm + SwiftPM plugin | CLI、公式 Quint 呼び出し、サブセット検証、IR lowering、ビルド時のアプリ target 用 Swift + XCTest source 生成 |
 | Portable IR | JSON Schema + Markdown / GitHub、必要なら npm に同梱 | 言語非依存の公開契約、実行意味論、バージョン管理、fixtures |
 | quint_codegen | Dart / pub.dev | IR から Dart コードおよび MBT ハーネスの生成 |
 | quint_mbt | Dart / pub.dev | ITF 読み込み、トレース再生、状態比較、レポート |
 | quint_runtime（必要な場合のみ） | Dart / pub.dev | 生成実装のための最小の共通 runtime |
 
-プロダクション Dart コードは Node.js、Quint CLI、モデルチェッカー、テストパッケージに依存しない。生成 Swift は任意精度整数のため BigInt package に依存し、生成された XCTest は Foundation と XCTest を利用する。qntgen_mbt はコード生成器に依存せず、手書き Dart 実装にも利用できる独立ライブラリにする。
+プロダクション Dart コードは Node.js、Quint CLI、モデルチェッカー、テストパッケージに依存しない。Swift は SwiftPM/Xcode build plugin から開発時の qntgen CLI を呼び、生成物をビルド出力に置く。`.qnt` が唯一の手書きモデルソースとなり、生成 Swift はソース管理に含めない。生成 Swift はアプリ target に、生成 XCTest は test target に入り、実行時には Node.js と Quint CLI に依存しない。両 target は任意精度整数の BigInt package に依存する。
 
 ### 2.2 推奨リポジトリ構成
 

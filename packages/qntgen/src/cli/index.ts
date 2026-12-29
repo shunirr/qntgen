@@ -4,13 +4,15 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { formatDiagnostics, CompileError, makeDiagnostic } from "../diagnostics.js";
 import { GENERATOR_VERSION, type IrDocument } from "../ir/types.js";
-import { checkQuintFile, compileQuintFile, generateSwiftPackage } from "../index.js";
+import { checkQuintFile, compileQuintFile, generateSwiftFiles } from "../index.js";
 
 interface CliOptions {
   main?: string;
   init?: string;
   step?: string;
   out?: string;
+  testOut?: string;
+  swiftModule?: string;
   target?: string;
   input?: string;
 }
@@ -24,7 +26,7 @@ function usage(): string {
   return [
     "Usage:",
     "  qntgen compile <input.qnt> [--main <module>] [--init <init>] [--step <step>] --out <out.ir.json>",
-    "  qntgen generate <input.qnt> --target swift [--main <module>] [--init <init>] [--step <step>] --out <directory>",
+    "  qntgen generate <input.qnt> --target swift [--main <module>] [--init <init>] [--step <step>] --out <source-directory> [--test-out <test-directory> --swift-module <module>]",
     "  qntgen check <input.qnt> [--main <module>] [--init <init>] [--step <step>]",
     "  qntgen --version",
   ].join("\n");
@@ -60,7 +62,15 @@ function parseArgs(argv: string[]): ParsedCommand {
       const flag = equalsIndex >= 0 ? arg.slice(0, equalsIndex) : arg;
       let value: string | undefined =
         equalsIndex >= 0 ? arg.slice(equalsIndex + 1) : undefined;
-      if (flag !== "--main" && flag !== "--init" && flag !== "--step" && flag !== "--out" && flag !== "--target") {
+      if (
+        flag !== "--main" &&
+        flag !== "--init" &&
+        flag !== "--step" &&
+        flag !== "--out" &&
+        flag !== "--test-out" &&
+        flag !== "--swift-module" &&
+        flag !== "--target"
+      ) {
         cliError(`Unknown option "${flag}".\n${usage()}`);
       }
       if (value === undefined) {
@@ -74,6 +84,8 @@ function parseArgs(argv: string[]): ParsedCommand {
       else if (flag === "--init") options.init = value;
       else if (flag === "--step") options.step = value;
       else if (flag === "--out") options.out = value;
+      else if (flag === "--test-out") options.testOut = value;
+      else if (flag === "--swift-module") options.swiftModule = value;
       else if (flag === "--target") options.target = value;
       continue;
     }
@@ -92,8 +104,23 @@ function parseArgs(argv: string[]): ParsedCommand {
   if (first === "generate" && (!options.out || options.out.length === 0)) {
     cliError(`generate requires --out <directory>.\n${usage()}`);
   }
+  if (first === "generate" && options.testOut !== undefined && options.testOut.length === 0) {
+    cliError("--test-out requires a non-empty directory.");
+  }
+  if (first === "generate" && options.swiftModule !== undefined && options.swiftModule.length === 0) {
+    cliError("--swift-module requires a non-empty module name.");
+  }
   if (first === "generate" && options.target !== "swift") {
     cliError('generate currently requires --target swift.');
+  }
+  if (first !== "generate" && (options.target !== undefined || options.testOut !== undefined || options.swiftModule !== undefined)) {
+    cliError("--target, --test-out, and --swift-module can only be used with generate.");
+  }
+  if (first === "generate" && options.testOut !== undefined && options.swiftModule === undefined) {
+    cliError("Swift MBT test generation with --test-out requires --swift-module <module>.");
+  }
+  if (first === "generate" && options.testOut === undefined && options.swiftModule !== undefined) {
+    cliError("--swift-module requires --test-out <test-directory>.");
   }
   return { command: first, options };
 }
@@ -147,9 +174,10 @@ function main(): number {
     }
     if (parsed.command === "generate") {
       const ir = compileQuintFile(input, options);
-      const generated = generateSwiftPackage(ir);
-      for (const [relativePath, content] of generated.files) {
-        writeAtomic(path.join(parsed.options.out!, relativePath), content);
+      const generated = generateSwiftFiles(ir, { swiftModule: parsed.options.swiftModule });
+      writeAtomic(path.join(parsed.options.out!, generated.sourceFileName), generated.source);
+      if (parsed.options.testOut !== undefined) {
+        writeAtomic(path.join(parsed.options.testOut, generated.testFileName), generated.test);
       }
       return 0;
     }
