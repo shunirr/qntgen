@@ -9,9 +9,11 @@ independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
 ## [0.2.2] - 2026-12-30
 
-Prepared for the release of `@shunirr/qntgen@0.2.2`, `qntgen_dart@0.2.2`, and
-`qntgen_mbt@0.2.2`. The Dart packages are version-aligned with no API changes
-from `0.2.1`.
+Published to npm as
+[`@shunirr/qntgen@0.2.2`](https://www.npmjs.com/package/@shunirr/qntgen) and to
+pub.dev as [`qntgen_dart@0.2.2`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.2.2`](https://pub.dev/packages/qntgen_mbt). The Dart packages
+are version-aligned with no API changes from `0.2.1`.
 
 ### Fixed
 

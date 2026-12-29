@@ -44,7 +44,7 @@ Use exactly these versions; the toolchain is pinned so that regeneration is repr
 
 ## Quickstart
 
-Currently published packages (npm v0.2.1, pub.dev v0.2.1):
+Currently published packages (npm v0.2.2, pub.dev v0.2.2):
 
 ```sh
 # Frontend CLI + library (executable name is `qntgen`)
@@ -55,11 +55,10 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.1` release includes Swift plugin and generated-code fixes on top
-of the `0.2.0` Swift target and build plugin, and the pub.dev packages are
-version-aligned at `0.2.1`. The upcoming `0.2.2` release includes the SwiftPM
-plugin entry-point fix for older Xcode build systems and version-aligned Dart
-packages with no API changes; it is prepared but not published yet.
+The npm `0.2.2` release includes the SwiftPM plugin entry-point fix for older
+Xcode build systems on top of the `0.2.0` Swift target and build plugin and the
+`0.2.1` Swift fixes. The pub.dev packages are version-aligned at `0.2.2` with
+no Dart API changes from `0.2.1`.
 
 In this repository:
 
@@ -109,7 +108,7 @@ source control. The host Swift and test targets must depend on `BigInt` 6.0.1.
 See [`docs/usage.md`](docs/usage.md#swift-target) for plugin configuration.
 
 > Steps 3–5 assume the harness output lives inside a Dart package whose
-> `pubspec.yaml` depends on `test` and `qntgen_mbt` (`qntgen_mbt: ^0.2.1` from
+> `pubspec.yaml` depends on `test` and `qntgen_mbt` (`qntgen_mbt: ^0.2.2` from
 > pub.dev, or a path dependency during local development).
 > [`examples/counter`](examples/counter), `bash scripts/e2e.sh`, and
 > [`docs/usage.md`](docs/usage.md) show the exact, working wiring.
@@ -208,13 +207,12 @@ module imports remain **not supported** — see
 [`docs/quint-coverage.md`](docs/quint-coverage.md).
 
 The current npm release is
-[`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen), which
+[`@shunirr/qntgen@0.2.2`](https://www.npmjs.com/package/@shunirr/qntgen), which
 includes the Swift target and build plugin plus Swift plugin and generated-code
-fixes. [`qntgen_dart@0.2.1`](https://pub.dev/packages/qntgen_dart) and
-[`qntgen_mbt@0.2.1`](https://pub.dev/packages/qntgen_mbt) are the current
-pub.dev releases, version-aligned with npm `0.2.1`. An `0.2.2` release with the
-SwiftPM plugin entry-point fix and version-aligned Dart packages is prepared
-but not published yet. Release details are in
+fixes and the SwiftPM plugin entry-point fix.
+[`qntgen_dart@0.2.2`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.2.2`](https://pub.dev/packages/qntgen_mbt) are the current
+pub.dev releases, version-aligned with npm `0.2.2`. Release details are in
 [`docs/release.md`](docs/release.md).
 
 ## License

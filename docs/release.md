@@ -31,11 +31,16 @@ The v0.2.1 release includes the npm Swift plugin and generated-code fixes and
 a pub.dev version-alignment release for `qntgen_dart` and `qntgen_mbt` at
 `0.2.1`. The Dart packages have no API or behavior changes from `0.1.0`.
 
-The current preparation is the **v0.2.2 release** for
-`@shunirr/qntgen@0.2.2`, `qntgen_dart@0.2.2`, and `qntgen_mbt@0.2.2`. It
-includes the SwiftPM plugin entry-point fix for older Xcode build systems and
-version-aligns the Dart packages with no API changes from `0.2.1`. The release
-is not published yet; the registries still serve `0.2.1`.
+The next release, **v0.2.2**, was published on 2026-12-30:
+
+- npm: [`@shunirr/qntgen@0.2.2`](https://www.npmjs.com/package/@shunirr/qntgen)
+- pub.dev: [`qntgen_dart@0.2.2`](https://pub.dev/packages/qntgen_dart),
+  [`qntgen_mbt@0.2.2`](https://pub.dev/packages/qntgen_mbt)
+- GitHub Release: <https://github.com/shunirr/qntgen/releases/tag/v0.2.2>
+
+The v0.2.2 release includes the SwiftPM plugin entry-point fix for older Xcode
+build systems and version-aligns the Dart packages with no API changes from
+`0.2.1`.
 
 ## Repository workflow
 
