@@ -118,12 +118,53 @@ private func commands(
         executable: tool,
         arguments: arguments,
         environment: environment,
-        inputFiles: [configURL, inputURL],
+        inputFiles: [configURL, inputURL] + generatorDependencyInputs(projectRoot: projectRoot),
         outputFiles: [outputURL],
       ),
     )
   }
   return commands
+}
+
+private func generatorDependencyInputs(projectRoot: URL) -> [URL] {
+  let fileManager = FileManager.default
+  var inputs: [String: URL] = [:]
+  func add(_ url: URL) {
+    let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+    if fileManager.fileExists(atPath: resolved.path) { inputs[resolved.path] = resolved }
+  }
+
+  let configuredCLI = ProcessInfo.processInfo.environment["QNTGEN_CLI"]
+  let cliURL = configuredCLI.map {
+    URL(fileURLWithPath: $0, relativeTo: projectRoot).standardizedFileURL.resolvingSymlinksInPath()
+  } ?? projectRoot.appendingPathComponent("node_modules/@shunirr/qntgen/dist/cli/index.js")
+  let qntgenRoot = cliURL
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+  add(qntgenRoot.appendingPathComponent("package.json"))
+  let distURL = qntgenRoot.appendingPathComponent("dist", isDirectory: true)
+  if let enumerator = fileManager.enumerator(at: distURL, includingPropertiesForKeys: nil) {
+    for case let fileURL as URL in enumerator where ["js", "json"].contains(fileURL.pathExtension) {
+      add(fileURL)
+    }
+  }
+
+  var roots = [projectRoot]
+  if qntgenRoot.path != projectRoot.path { roots.append(qntgenRoot) }
+  for root in roots {
+    var current = root.standardizedFileURL
+    while true {
+      add(current.appendingPathComponent("package-lock.json"))
+      add(current.appendingPathComponent("pnpm-lock.yaml"))
+      add(current.appendingPathComponent("yarn.lock"))
+      add(current.appendingPathComponent("node_modules/@informalsystems/quint/package.json"))
+      let parent = current.deletingLastPathComponent()
+      if parent.path == current.path { break }
+      current = parent
+    }
+  }
+  return inputs.values.sorted { $0.path < $1.path }
 }
 
 private func swiftFileBaseName(_ source: String) -> String {
