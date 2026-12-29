@@ -603,7 +603,7 @@ function generateValidIr(rng, index) {
   }
 
   return {
-    irVersion: "0.1",
+    irVersion: "0.2",
     module: moduleName,
     source: {
       quintVersion: "0.35.1",
@@ -729,7 +729,7 @@ const IR_MUTATIONS = [
     mutate(doc, rng) {
       const text = JSON.stringify(doc);
       const patterns = [
-        /"irVersion":"0\.1"/,
+        /"irVersion":"0\.2"/,
         /"module":"[^"]*"/,
         /"kind":"int"/,
         /"traceKey":"[^"]*"/,
@@ -744,7 +744,7 @@ const IR_MUTATIONS = [
   {
     name: "invalid-ir-version",
     mutate(doc, rng) {
-      const badValues = ["0.2", "1.0", "", 0, null, ["0.1"]];
+      const badValues = ["0.3", "0.1", "1.0", "", 0, null, ["0.2"]];
       if (rng.chance(0.25)) {
         delete doc.irVersion;
       } else {

@@ -68,21 +68,6 @@ test("rejects unsupported Set state type", () => {
   );
 });
 
-test("rejects unsupported idiv operator", () => {
-  const error = expectTempFailure(
-    `module idivmod {
-  var x: int
-  action init = x' = 0
-  action go = all { x / 2 >= 0, x' = x + 1 }
-  action step = go
-}
-`,
-    "E_UNSUPPORTED_OPCODE",
-    "idivmod",
-  );
-  assert.match(error.message, /idiv/);
-});
-
 test("rejects unsupported forall operator", () => {
   const error = expectTempFailure(
     `module forallmod {
@@ -409,7 +394,7 @@ test("unsupported construct raises structured diagnostics with location fields",
     `module diag {
   var x: int
   action init = x' = 0
-  action go = x' = x / 2
+  action go = all { Set(1).forall(y => y > 0), x' = x + 1 }
   action step = go
 }
 `,

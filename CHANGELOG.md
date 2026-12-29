@@ -7,6 +7,34 @@ and this project aims to follow [Semantic Versioning](https://semver.org/) for
 the npm and pub.dev packages. The Portable Model IR contract is versioned
 independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
+## [Unreleased]
+
+### Added
+
+- **Portable Model IR 0.2** (additive over 0.1) — adds `div`, `mod`, and `pow`
+  binary integer operators and the `matchVariant` expression with per-case
+  payload bindings and wildcard support. Existing examples, generated Dart,
+  and the formal self-hosting artifacts were regenerated for 0.2.
+- **Expanded Quint coverage** (`docs/quint-coverage.md`, 37/51 surface
+  checklist items, 27/93 official builtin opcodes):
+  - Integer `/` (`idiv`), `%` (`imod`), and `^` (`ipow`) with arbitrary
+    precision and Quint-compatible negative-operand/error semantics.
+  - `match` syntax and `matchVariant` with payload bindings, `_` wildcards,
+    exhaustiveness validation, and nested expressions.
+  - N-ary `and { ... }` / `or { ... }` and variadic `and(...)` / `or(...)`.
+  - Conditional updates inside actions (guard and per-field `if` expressions).
+  - Action-local pure `val` bindings and `val` wrappers on `init`.
+  - Named action composition inside action bodies with parameter substitution
+    and recursive-cycle rejection.
+  - Transparent scalar, unit, record, and variant type aliases.
+  - Top-level `pure val` definitions (`pureval` compile JSON qualifier).
+- `examples/ledger` exercising the new surface with official Quint MBT
+  conformance, plus frontend/codegen regression tests and coverage
+  documentation in `README.md`, `docs/quint-coverage.md`, and
+  `docs/supported-subset.md`.
+- New diagnostics: `E_INCOMPLETE_MATCH`, `E_UNKNOWN_TAG`, and
+  `E_INVALID_MATCH_BINDING` for variant-match validation.
+
 ## [0.1.0] - 2026-12-28
 
 Initial release.

@@ -12,8 +12,8 @@ void main() {
 
       final unknownVersion = _replace(
         counter,
-        '"irVersion": "0.1"',
         '"irVersion": "0.2"',
+        '"irVersion": "0.3"',
       );
       expect(
         () => const IrLoader().loadString(unknownVersion),
@@ -44,7 +44,7 @@ void main() {
 
       expect(
         () => const IrLoader().loadString(
-          '{"irVersion":"0.1","irVersion":"0.1"}',
+          '{"irVersion":"0.2","irVersion":"0.2"}',
         ),
         throwsA(
           isA<IrValidationException>().having(
@@ -82,10 +82,40 @@ void main() {
         throwsA(isA<IdentifierCollisionException>()),
       );
     });
+
+    test('rejects malformed matchVariant IR payload bindings', () {
+      final ledger = jsonDecode(_fixture('ledger')) as Map<String, Object?>;
+      final definitions = ledger['definitions']! as List<Object?>;
+      final label =
+          definitions.firstWhere(
+                (definition) =>
+                    (definition! as Map<String, Object?>)['id'] == 'labelFor',
+              )!
+              as Map<String, Object?>;
+      final body = label['body']! as Map<String, Object?>;
+      final cases = body['cases']! as List<Object?>;
+      final gold =
+          cases.firstWhere(
+                (matchCase) =>
+                    (matchCase! as Map<String, Object?>)['tag'] == 'Gold',
+              )!
+              as Map<String, Object?>;
+      gold.remove('binding');
+      expect(
+        () => const IrLoader().loadString(jsonEncode(ledger)),
+        throwsA(
+          isA<IrValidationException>().having(
+            (error) => error.code,
+            'code',
+            'invalid_match_binding',
+          ),
+        ),
+      );
+    });
   });
 
   group('Dart generation', () {
-    for (final fixture in ['counter', 'constructs']) {
+    for (final fixture in ['counter', 'constructs', 'ledger']) {
       test('$fixture output is deterministic and analyzes', () async {
         final ir = const IrLoader().loadString(_fixture(fixture));
         const generator = QuintDartGenerator();
@@ -124,6 +154,38 @@ void main() {
   if (result.state.pair != Pair(a: BigInt.from(2), b: true)) throw StateError('record update failed');
   if (result.state.label != 'pos' || !result.state.flag || result.state.neg != BigInt.from(-5)) {
     throw StateError('atomic state update failed');
+  }
+}
+''');
+          final execution = await Process.run(Platform.resolvedExecutable, [
+            'run',
+            program.path,
+          ], workingDirectory: Directory.current.path);
+          expect(
+            execution.exitCode,
+            0,
+            reason: '${execution.stdout}\n${execution.stderr}',
+          );
+        }
+        if (fixture == 'ledger') {
+          final program = File('${output.path}/check.dart')
+            ..writeAsStringSync('''import './ledger.g.dart';
+
+void main() {
+  const machine = LedgerMachine();
+  final initial = machine.initial();
+  if (initial.credit != BigInt.from(20)) throw StateError('bad initial credit');
+  if (initial.checksum != BigInt.from(-5)) throw StateError('bad integer ops');
+  final result = machine.reduce(initial, GuardedApply(amount: BigInt.from(4)));
+  if (result is! Applied) throw StateError('guardedApply rejected');
+  final next = result.state;
+  if (next.credit != BigInt.from(16) || next.checksum != BigInt.zero) {
+    throw StateError('conditional update mismatch');
+  }
+  if (next.tier != Gold(BigInt.from(3))) throw StateError('gold payload match failed');
+  if (next.last.label != 'gold+') throw StateError('match update label failed');
+  if (machine.reduce(next, GuardedApply(amount: BigInt.one)) is! Rejected) {
+    throw StateError('wildcard match guard failed');
   }
 }
 ''');

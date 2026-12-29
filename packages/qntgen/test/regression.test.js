@@ -252,7 +252,7 @@ test("regression: IR let binding shadowing (val x = x + 1) generates executable 
   // and execution.
   const moduleName = "let_shadow";
   const ir = {
-    irVersion: "0.1",
+    irVersion: "0.2",
     module: moduleName,
     source: {
       quintVersion: "0.35.1",
@@ -442,7 +442,7 @@ test("regression: standalone npm package works outside the monorepo with bundled
     );
     assert.equal(compile.stderr, "");
     const compiledIr = JSON.parse(readFileSync(path.join(isolated, "pack.ir.json"), "utf8"));
-    assert.equal(compiledIr.irVersion, "0.1");
+    assert.equal(compiledIr.irVersion, "0.2");
     assert.equal(compiledIr.module, "pack");
     assert.deepEqual(
       compiledIr.state.map((field) => field.id),

@@ -366,6 +366,9 @@ class DartNames {
       'Applied',
       'Rejected',
       'qnt_mbt',
+      '_qntgenDiv',
+      '_qntgenMod',
+      '_qntgenPow',
     }) {
       _topLevel[name] = '<generated:$name>';
     }

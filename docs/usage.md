@@ -67,7 +67,7 @@ node packages/qntgen/dist/cli/index.js compile \
 
 ```json
 {
-  "irVersion": "0.1",
+  "irVersion": "0.2",
   "module": "counter",
   "source": {
     "quintVersion": "0.35.1",
@@ -220,9 +220,10 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 | `E_QUINT_COMPILE_FAILED` / `E_UNSUPPORTED_IMPORT` | Quint itself rejected the spec (message includes Quint's explanation and position), or the spec uses `import` — single-file specs only in v0.1.0. |
 | `E_UNSUPPORTED_TYPE` / `E_UNSUPPORTED_CONSTRUCT` / `E_UNSUPPORTED_OPCODE` | The spec is outside the supported subset — see [`supported-subset.md`](supported-subset.md#not-supported--deferred). |
 | `E_NESTED_ANY`, `E_ANONYMOUS_STEP_ACTION`, `E_AMBIGUOUS_NONDET` | Dispatch/`nondet` structure problems: flatten `any`, name every branch action, and bind `nondet` with a literal finite `oneOf(Set(...))` inside each branch that uses it. |
-| `E_CONDITIONAL_UPDATE`, `E_RECURSIVE_DEF`, `E_NONDET_INIT`, `E_STATE_REF_IN_INIT` | Action/init structure violations: unconditional exhaustive updates, acyclic pure defs, deterministic init. |
+| `E_CONDITIONAL_UPDATE`, `E_RECURSIVE_DEF`, `E_NONDET_INIT`, `E_STATE_REF_IN_INIT` | Action/init structure violations: conditional branches must update the same fields, pure defs and action composition must be acyclic, init must be deterministic. |
+| `E_INCOMPLETE_MATCH`, `E_UNKNOWN_TAG`, `E_DUPLICATE_TAG`, `E_INVALID_MATCH_BINDING` | Variant matching problems: cover every tag (or add a trailing `_` wildcard), avoid duplicate tags, and use payload bindings only on concrete tags. |
 | `E_MISSING_UPDATE` / `E_DUPLICATE_UPDATE` / `E_MISSING_INITIAL` | Every action and `init` must assign every state variable exactly once; keep fields unchanged explicitly with `x' = x`. |
-| `E_SCHEMA_INVALID` / `E_INVALID_IR_VERSION` | An IR document does not match the 0.1 contract; regenerate it with `qntgen compile` instead of hand-editing. |
+| `E_SCHEMA_INVALID` / `E_INVALID_IR_VERSION` | An IR document does not match the 0.2 contract; regenerate it with `qntgen compile` instead of hand-editing. |
 | `{"error": "ir_validation"}` (Dart, exit 2) | The Dart generator re-validated the IR and found a violation; inspect `code`, `path`, and `message` in the JSON. |
 | `{"error": "identifier_collision"}` (Dart, exit 2) | Two distinct Quint names map to the same Dart identifier; rename one of them in the spec. |
 | `QUINT_MBT_TRACE_DIR_<MODULE> or QUINT_MBT_TRACE_DIR must name a directory…` | The generated test found no trace directory; export the module-specific variable (for example, `QUINT_MBT_TRACE_DIR_COUNTER=/path/to/traces`) or the shared `QUINT_MBT_TRACE_DIR`. |
@@ -230,7 +231,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 | `MbtFailureException` | Coverage or replay failure; the formatted report names model, trace, step, action, inputs, field, expected, actual, and seed. |
 
 Version mismatches are the most common root cause: the frontend, generator,
-and traces must all come from the pinned versions (Quint `0.35.1`, IR `0.1`,
+and traces must all come from the pinned versions (Quint `0.35.1`, IR `0.2`,
 generator `0.1.0`, Dart `3.11.5`). `qntgen --version` prints the
 generator version.
 

@@ -251,7 +251,14 @@ class SemanticValidator {
         this.validateExpression(expression.left, scope, `${path}.left`, definition);
         this.validateExpression(expression.right, scope, `${path}.right`, definition);
         const op = expression.op;
-        if (op === "add" || op === "sub" || op === "mul") {
+        if (
+          op === "add" ||
+          op === "sub" ||
+          op === "mul" ||
+          op === "div" ||
+          op === "mod" ||
+          op === "pow"
+        ) {
           this.expectType(expression.left, { kind: "int" }, `${path}.left`, `left operand of ${op}`, definition);
           this.expectType(expression.right, { kind: "int" }, `${path}.right`, `right operand of ${op}`, definition);
           this.expectType(expression, { kind: "int" }, path, `${op} expression`, definition);
@@ -440,6 +447,107 @@ class SemanticValidator {
           `Payload of variant "${named.id}.${expression.tag}"`,
           definition,
         );
+        break;
+      }
+      case "matchVariant": {
+        this.validateExpression(expression.scrutinee, scope, `${path}.scrutinee`, definition);
+        const scrutineeType = expression.scrutinee.type;
+        let variant: IrNamedType | undefined;
+        if (scrutineeType.kind !== "typeRef") {
+          this.report(
+            "E_TYPE_MISMATCH",
+            `matchVariant at ${path} requires a named variant scrutinee, found ${showType(scrutineeType)}.`,
+            { path: `${path}.scrutinee`, definition },
+          );
+        } else {
+          const named = this.typesById.get(scrutineeType.id);
+          if (!named || named.kind !== "variant") {
+            this.report(
+              "E_TYPE_MISMATCH",
+              `matchVariant at ${path} requires a variant scrutinee, but "${scrutineeType.id}" is not a variant type.`,
+              { path: `${path}.scrutinee`, definition },
+            );
+          } else {
+            variant = named;
+          }
+        }
+        const declaredCases = variant && variant.kind === "variant"
+          ? new Map(variant.cases.map((item) => [item.tag, item.payload]))
+          : new Map<string, IrType>();
+        const seenTags = new Set<string>();
+        let hasWildcard = false;
+        for (let i = 0; i < expression.cases.length; i += 1) {
+          const matchCase = expression.cases[i]!;
+          const casePath = `${path}.cases[${i}]`;
+          if (matchCase.tag === "_") {
+            if (hasWildcard) {
+              this.report(
+                "E_DUPLICATE_TAG",
+                `Duplicate wildcard "_" case in matchVariant at ${casePath}.`,
+                { path: casePath, definition },
+              );
+            }
+            hasWildcard = true;
+            if (matchCase.binding !== undefined) {
+              this.report(
+                "E_INVALID_MATCH_BINDING",
+                `Wildcard matchVariant case at ${casePath} cannot bind a payload.`,
+                { path: casePath, definition },
+              );
+            }
+          } else {
+            if (seenTags.has(matchCase.tag)) {
+              this.report(
+                "E_DUPLICATE_TAG",
+                `Duplicate matchVariant case "${matchCase.tag}" at ${casePath}.`,
+                { path: casePath, definition },
+              );
+            }
+            seenTags.add(matchCase.tag);
+            if (variant && variant.kind === "variant" && !declaredCases.has(matchCase.tag)) {
+              this.report(
+                "E_UNKNOWN_TAG",
+                `Unknown matchVariant tag "${matchCase.tag}" for type "${variant.id}" at ${casePath}.`,
+                { path: casePath, definition },
+              );
+            }
+            if (variant && matchCase.binding === undefined) {
+              this.report(
+                "E_INVALID_MATCH_BINDING",
+                `matchVariant case "${matchCase.tag}" at ${casePath} must declare a payload binding.`,
+                { path: casePath, definition },
+              );
+            }
+          }
+          const caseLocals = [...scope.locals];
+          if (matchCase.tag !== "_" && matchCase.binding !== undefined) {
+            const payloadType = declaredCases.get(matchCase.tag) ?? expression.type;
+            caseLocals.push({ id: matchCase.binding, type: payloadType });
+          }
+          this.validateExpression(
+            matchCase.body,
+            { ...scope, locals: caseLocals },
+            `${casePath}.body`,
+            definition,
+          );
+          this.expectType(
+            matchCase.body,
+            expression.type,
+            `${casePath}.body`,
+            `matchVariant case "${matchCase.tag}"`,
+            definition,
+          );
+        }
+        if (!hasWildcard && variant) {
+          const missing = [...declaredCases.keys()].filter((tag) => !seenTags.has(tag));
+          if (missing.length > 0) {
+            this.report(
+              "E_INCOMPLETE_MATCH",
+              `matchVariant at ${path} is missing case(s) for tag(s): ${missing.join(", ")}.`,
+              { path, definition },
+            );
+          }
+        }
         break;
       }
       default:
@@ -811,7 +919,7 @@ export interface ValidateIrOptions {
 }
 
 /**
- * Validate a Portable Model IR 0.1 document or raw JSON text.
+ * Validate a Portable Model IR 0.2 document or raw JSON text.
  * Checks duplicate JSON object keys, exact irVersion, JSON Schema, and all
  * static/semantic rules from ir/SEMANTICS.md. Throws CompileError on failure
  * and returns the validated document on success.

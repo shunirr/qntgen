@@ -110,6 +110,7 @@ EXAMPLES=(
   swap
   parameterized_counter
   async_request
+  ledger
 )
 
 example_invariant() {
@@ -119,6 +120,7 @@ example_invariant() {
     swap) echo "sumPreservedPositive" ;;
     parameterized_counter) echo "totalNonnegative" ;;
     async_request) echo "genInvariant" ;;
+    ledger) echo "creditNonnegative" ;;
     *) return 1 ;;
   esac
 }

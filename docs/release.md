@@ -69,7 +69,7 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
    | `packages/qntgen_dart/pubspec.yaml` | `0.1.0` |
    | `packages/qntgen_mbt/pubspec.yaml` | `0.1.0` |
 
-   The Portable Model IR `irVersion` (`0.1`) is intentionally independent of
+   The Portable Model IR `irVersion` (`0.2`) is intentionally independent of
    package versions — see [`../ir/VERSIONING.md`](../ir/VERSIONING.md).
 
 2. **Run the full verification suite:**

@@ -861,7 +861,7 @@ IrObject _baseIr({
   required List<Object?> initial,
   required List<Object?> actions,
 }) => {
-  'irVersion': '0.1',
+  'irVersion': '0.2',
   'module': module,
   'source': _src(),
   'types': types,
@@ -2138,8 +2138,8 @@ IrObject _cycleIr() => _baseIr(
         case 0:
           return (
             _counterFixtureText.replaceFirst(
-              '"irVersion": "0.1"',
-              '"irVersion": "0.1", "irVersion": "0.1"',
+              '"irVersion": "0.2"',
+              '"irVersion": "0.2", "irVersion": "0.2"',
             ),
             'duplicate "irVersion" key at the root',
           );
@@ -2153,7 +2153,7 @@ IrObject _cycleIr() => _baseIr(
           );
         case 2:
           return (
-            '{"irVersion": "0.1", "module": "m", "source": {}, '
+            '{"irVersion": "0.2", "module": "m", "source": {}, '
                 '"source": {}, "types": [], "definitions": [], "state": [], '
                 '"initial": [], "actions": []}',
             'duplicate "source" key at the root',
@@ -2193,7 +2193,7 @@ IrObject _cycleIr() => _baseIr(
       );
     case 3:
       return _mutatedCounter(
-        (ir) => ir['irVersion'] = rng.nextBool() ? '0.2' : 42,
+        (ir) => ir['irVersion'] = rng.nextBool() ? '0.3' : 42,
         'unsupported irVersion',
       );
     case 4:

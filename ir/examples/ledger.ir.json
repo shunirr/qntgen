@@ -1,0 +1,1370 @@
+{
+  "irVersion": "0.2",
+  "module": "ledger",
+  "source": {
+    "quintVersion": "0.35.1",
+    "generatorVersion": "0.1.0",
+    "fingerprint": "e531f447b28b6674375ce9c9e77309a5eb11351cfb7746257e7b8360225d1499",
+    "mainFile": "examples/ledger/specs/ledger.qnt"
+  },
+  "types": [
+    {
+      "kind": "variant",
+      "id": "Tier",
+      "name": "Tier",
+      "cases": [
+        {
+          "tag": "Basic",
+          "payload": {
+            "kind": "unit"
+          }
+        },
+        {
+          "tag": "Gold",
+          "payload": {
+            "kind": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "record",
+      "id": "Receipt",
+      "name": "Receipt",
+      "fields": [
+        {
+          "name": "amount",
+          "type": {
+            "kind": "int"
+          }
+        },
+        {
+          "name": "label",
+          "type": {
+            "kind": "str"
+          }
+        }
+      ]
+    }
+  ],
+  "definitions": [
+    {
+      "kind": "def",
+      "id": "labelFor",
+      "name": "labelFor",
+      "parameters": [
+        {
+          "id": "t",
+          "name": "t",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          }
+        }
+      ],
+      "returnType": {
+        "kind": "str"
+      },
+      "body": {
+        "kind": "matchVariant",
+        "type": {
+          "kind": "str"
+        },
+        "scrutinee": {
+          "kind": "paramRef",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          },
+          "id": "t"
+        },
+        "cases": [
+          {
+            "tag": "Basic",
+            "body": {
+              "kind": "string",
+              "type": {
+                "kind": "str"
+              },
+              "value": "basic"
+            },
+            "binding": "_"
+          },
+          {
+            "tag": "Gold",
+            "body": {
+              "kind": "if",
+              "type": {
+                "kind": "str"
+              },
+              "condition": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "gt",
+                "left": {
+                  "kind": "localRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "bonus"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "2"
+                }
+              },
+              "then": {
+                "kind": "string",
+                "type": {
+                  "kind": "str"
+                },
+                "value": "gold+"
+              },
+              "else": {
+                "kind": "string",
+                "type": {
+                  "kind": "str"
+                },
+                "value": "gold"
+              }
+            },
+            "binding": "bonus"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "def",
+      "id": "tierScore",
+      "name": "tierScore",
+      "parameters": [
+        {
+          "id": "t",
+          "name": "t",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          }
+        }
+      ],
+      "returnType": {
+        "kind": "int"
+      },
+      "body": {
+        "kind": "matchVariant",
+        "type": {
+          "kind": "int"
+        },
+        "scrutinee": {
+          "kind": "paramRef",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          },
+          "id": "t"
+        },
+        "cases": [
+          {
+            "tag": "Basic",
+            "body": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "0"
+            },
+            "binding": "_"
+          },
+          {
+            "tag": "Gold",
+            "body": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "add",
+              "left": {
+                "kind": "localRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "bonus"
+              },
+              "right": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "1"
+              }
+            },
+            "binding": "bonus"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "def",
+      "id": "isPremium",
+      "name": "isPremium",
+      "parameters": [
+        {
+          "id": "t",
+          "name": "t",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          }
+        }
+      ],
+      "returnType": {
+        "kind": "bool"
+      },
+      "body": {
+        "kind": "matchVariant",
+        "type": {
+          "kind": "bool"
+        },
+        "scrutinee": {
+          "kind": "paramRef",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          },
+          "id": "t"
+        },
+        "cases": [
+          {
+            "tag": "Gold",
+            "body": {
+              "kind": "boolean",
+              "type": {
+                "kind": "bool"
+              },
+              "value": true
+            },
+            "binding": "_"
+          },
+          {
+            "tag": "_",
+            "body": {
+              "kind": "boolean",
+              "type": {
+                "kind": "bool"
+              },
+              "value": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": "val",
+      "id": "baseChecksum",
+      "name": "baseChecksum",
+      "type": {
+        "kind": "int"
+      },
+      "value": {
+        "kind": "binary",
+        "type": {
+          "kind": "int"
+        },
+        "op": "add",
+        "left": {
+          "kind": "binary",
+          "type": {
+            "kind": "int"
+          },
+          "op": "add",
+          "left": {
+            "kind": "binary",
+            "type": {
+              "kind": "int"
+            },
+            "op": "div",
+            "left": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "-7"
+            },
+            "right": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "2"
+            }
+          },
+          "right": {
+            "kind": "binary",
+            "type": {
+              "kind": "int"
+            },
+            "op": "mul",
+            "left": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "mod",
+              "left": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "-7"
+              },
+              "right": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "2"
+              }
+            },
+            "right": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "10"
+            }
+          }
+        },
+        "right": {
+          "kind": "binary",
+          "type": {
+            "kind": "int"
+          },
+          "op": "pow",
+          "left": {
+            "kind": "integer",
+            "type": {
+              "kind": "int"
+            },
+            "value": "2"
+          },
+          "right": {
+            "kind": "integer",
+            "type": {
+              "kind": "int"
+            },
+            "value": "3"
+          }
+        }
+      }
+    }
+  ],
+  "state": [
+    {
+      "id": "credit",
+      "name": "credit",
+      "type": {
+        "kind": "int"
+      },
+      "traceKey": "credit"
+    },
+    {
+      "id": "tier",
+      "name": "tier",
+      "type": {
+        "kind": "typeRef",
+        "id": "Tier"
+      },
+      "traceKey": "tier"
+    },
+    {
+      "id": "receipts",
+      "name": "receipts",
+      "type": {
+        "kind": "int"
+      },
+      "traceKey": "receipts"
+    },
+    {
+      "id": "checksum",
+      "name": "checksum",
+      "type": {
+        "kind": "int"
+      },
+      "traceKey": "checksum"
+    },
+    {
+      "id": "last",
+      "name": "last",
+      "type": {
+        "kind": "typeRef",
+        "id": "Receipt"
+      },
+      "traceKey": "last"
+    }
+  ],
+  "initial": [
+    {
+      "fieldId": "credit",
+      "value": {
+        "kind": "let",
+        "type": {
+          "kind": "int"
+        },
+        "id": "seed",
+        "value": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "20"
+        },
+        "body": {
+          "kind": "localRef",
+          "type": {
+            "kind": "int"
+          },
+          "id": "seed"
+        }
+      }
+    },
+    {
+      "fieldId": "tier",
+      "value": {
+        "kind": "let",
+        "type": {
+          "kind": "typeRef",
+          "id": "Tier"
+        },
+        "id": "seed",
+        "value": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "20"
+        },
+        "body": {
+          "kind": "variant",
+          "type": {
+            "kind": "typeRef",
+            "id": "Tier"
+          },
+          "tag": "Basic",
+          "payload": {
+            "kind": "unit",
+            "type": {
+              "kind": "unit"
+            }
+          }
+        }
+      }
+    },
+    {
+      "fieldId": "receipts",
+      "value": {
+        "kind": "let",
+        "type": {
+          "kind": "int"
+        },
+        "id": "seed",
+        "value": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "20"
+        },
+        "body": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "0"
+        }
+      }
+    },
+    {
+      "fieldId": "checksum",
+      "value": {
+        "kind": "let",
+        "type": {
+          "kind": "int"
+        },
+        "id": "seed",
+        "value": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "20"
+        },
+        "body": {
+          "kind": "defRef",
+          "type": {
+            "kind": "int"
+          },
+          "id": "baseChecksum"
+        }
+      }
+    },
+    {
+      "fieldId": "last",
+      "value": {
+        "kind": "let",
+        "type": {
+          "kind": "typeRef",
+          "id": "Receipt"
+        },
+        "id": "seed",
+        "value": {
+          "kind": "integer",
+          "type": {
+            "kind": "int"
+          },
+          "value": "20"
+        },
+        "body": {
+          "kind": "record",
+          "type": {
+            "kind": "typeRef",
+            "id": "Receipt"
+          },
+          "fields": [
+            {
+              "name": "amount",
+              "value": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "0"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "kind": "call",
+                "type": {
+                  "kind": "str"
+                },
+                "definitionId": "labelFor",
+                "arguments": [
+                  {
+                    "kind": "variant",
+                    "type": {
+                      "kind": "typeRef",
+                      "id": "Tier"
+                    },
+                    "tag": "Basic",
+                    "payload": {
+                      "kind": "unit",
+                      "type": {
+                        "kind": "unit"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "guardedApply",
+      "name": "guardedApply",
+      "parameters": [
+        {
+          "id": "amount",
+          "name": "amount",
+          "type": {
+            "kind": "int"
+          }
+        }
+      ],
+      "guard": {
+        "kind": "binary",
+        "type": {
+          "kind": "bool"
+        },
+        "op": "and",
+        "left": {
+          "kind": "binary",
+          "type": {
+            "kind": "bool"
+          },
+          "op": "and",
+          "left": {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "op": "gt",
+            "left": {
+              "kind": "paramRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "amount"
+            },
+            "right": {
+              "kind": "integer",
+              "type": {
+                "kind": "int"
+              },
+              "value": "0"
+            }
+          },
+          "right": {
+            "kind": "unary",
+            "type": {
+              "kind": "bool"
+            },
+            "op": "not",
+            "operand": {
+              "kind": "call",
+              "type": {
+                "kind": "bool"
+              },
+              "definitionId": "isPremium",
+              "arguments": [
+                {
+                  "kind": "stateRef",
+                  "type": {
+                    "kind": "typeRef",
+                    "id": "Tier"
+                  },
+                  "id": "tier"
+                }
+              ]
+            }
+          }
+        },
+        "right": {
+          "kind": "let",
+          "type": {
+            "kind": "bool"
+          },
+          "id": "nextCredit",
+          "value": {
+            "kind": "binary",
+            "type": {
+              "kind": "int"
+            },
+            "op": "sub",
+            "left": {
+              "kind": "stateRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "credit"
+            },
+            "right": {
+              "kind": "paramRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "amount"
+            }
+          },
+          "body": {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "op": "gte",
+            "left": {
+              "kind": "stateRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "credit"
+            },
+            "right": {
+              "kind": "paramRef",
+              "type": {
+                "kind": "int"
+              },
+              "id": "amount"
+            }
+          }
+        }
+      },
+      "updates": [
+        {
+          "fieldId": "receipts",
+          "value": {
+            "kind": "let",
+            "type": {
+              "kind": "int"
+            },
+            "id": "nextCredit",
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "sub",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "credit"
+              },
+              "right": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "amount"
+              }
+            },
+            "body": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "add",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "receipts"
+              },
+              "right": {
+                "kind": "integer",
+                "type": {
+                  "kind": "int"
+                },
+                "value": "1"
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "credit",
+          "value": {
+            "kind": "let",
+            "type": {
+              "kind": "int"
+            },
+            "id": "nextCredit",
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "sub",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "credit"
+              },
+              "right": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "amount"
+              }
+            },
+            "body": {
+              "kind": "if",
+              "type": {
+                "kind": "int"
+              },
+              "condition": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "gte",
+                "left": {
+                  "kind": "localRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "nextCredit"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "10"
+                }
+              },
+              "then": {
+                "kind": "localRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "nextCredit"
+              },
+              "else": {
+                "kind": "localRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "nextCredit"
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "tier",
+          "value": {
+            "kind": "let",
+            "type": {
+              "kind": "typeRef",
+              "id": "Tier"
+            },
+            "id": "nextCredit",
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "sub",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "credit"
+              },
+              "right": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "amount"
+              }
+            },
+            "body": {
+              "kind": "if",
+              "type": {
+                "kind": "typeRef",
+                "id": "Tier"
+              },
+              "condition": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "gte",
+                "left": {
+                  "kind": "localRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "nextCredit"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "10"
+                }
+              },
+              "then": {
+                "kind": "variant",
+                "type": {
+                  "kind": "typeRef",
+                  "id": "Tier"
+                },
+                "tag": "Gold",
+                "payload": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "3"
+                }
+              },
+              "else": {
+                "kind": "variant",
+                "type": {
+                  "kind": "typeRef",
+                  "id": "Tier"
+                },
+                "tag": "Basic",
+                "payload": {
+                  "kind": "unit",
+                  "type": {
+                    "kind": "unit"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "checksum",
+          "value": {
+            "kind": "let",
+            "type": {
+              "kind": "int"
+            },
+            "id": "nextCredit",
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "sub",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "credit"
+              },
+              "right": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "amount"
+              }
+            },
+            "body": {
+              "kind": "if",
+              "type": {
+                "kind": "int"
+              },
+              "condition": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "gte",
+                "left": {
+                  "kind": "localRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "nextCredit"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "10"
+                }
+              },
+              "then": {
+                "kind": "binary",
+                "type": {
+                  "kind": "int"
+                },
+                "op": "add",
+                "left": {
+                  "kind": "binary",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "op": "add",
+                  "left": {
+                    "kind": "binary",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "op": "add",
+                    "left": {
+                      "kind": "stateRef",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "id": "checksum"
+                    },
+                    "right": {
+                      "kind": "binary",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "op": "div",
+                      "left": {
+                        "kind": "paramRef",
+                        "type": {
+                          "kind": "int"
+                        },
+                        "id": "amount"
+                      },
+                      "right": {
+                        "kind": "integer",
+                        "type": {
+                          "kind": "int"
+                        },
+                        "value": "3"
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "binary",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "op": "pow",
+                    "left": {
+                      "kind": "integer",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "value": "2"
+                    },
+                    "right": {
+                      "kind": "integer",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "value": "2"
+                    }
+                  }
+                },
+                "right": {
+                  "kind": "call",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "definitionId": "tierScore",
+                  "arguments": [
+                    {
+                      "kind": "stateRef",
+                      "type": {
+                        "kind": "typeRef",
+                        "id": "Tier"
+                      },
+                      "id": "tier"
+                    }
+                  ]
+                }
+              },
+              "else": {
+                "kind": "binary",
+                "type": {
+                  "kind": "int"
+                },
+                "op": "add",
+                "left": {
+                  "kind": "stateRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "checksum"
+                },
+                "right": {
+                  "kind": "binary",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "op": "mod",
+                  "left": {
+                    "kind": "paramRef",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "id": "amount"
+                  },
+                  "right": {
+                    "kind": "integer",
+                    "type": {
+                      "kind": "int"
+                    },
+                    "value": "3"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "last",
+          "value": {
+            "kind": "let",
+            "type": {
+              "kind": "typeRef",
+              "id": "Receipt"
+            },
+            "id": "nextCredit",
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "op": "sub",
+              "left": {
+                "kind": "stateRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "credit"
+              },
+              "right": {
+                "kind": "paramRef",
+                "type": {
+                  "kind": "int"
+                },
+                "id": "amount"
+              }
+            },
+            "body": {
+              "kind": "if",
+              "type": {
+                "kind": "typeRef",
+                "id": "Receipt"
+              },
+              "condition": {
+                "kind": "binary",
+                "type": {
+                  "kind": "bool"
+                },
+                "op": "gte",
+                "left": {
+                  "kind": "localRef",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "id": "nextCredit"
+                },
+                "right": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "10"
+                }
+              },
+              "then": {
+                "kind": "record",
+                "type": {
+                  "kind": "typeRef",
+                  "id": "Receipt"
+                },
+                "fields": [
+                  {
+                    "name": "amount",
+                    "value": {
+                      "kind": "paramRef",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "id": "amount"
+                    }
+                  },
+                  {
+                    "name": "label",
+                    "value": {
+                      "kind": "call",
+                      "type": {
+                        "kind": "str"
+                      },
+                      "definitionId": "labelFor",
+                      "arguments": [
+                        {
+                          "kind": "variant",
+                          "type": {
+                            "kind": "typeRef",
+                            "id": "Tier"
+                          },
+                          "tag": "Gold",
+                          "payload": {
+                            "kind": "integer",
+                            "type": {
+                              "kind": "int"
+                            },
+                            "value": "3"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "kind": "record",
+                "type": {
+                  "kind": "typeRef",
+                  "id": "Receipt"
+                },
+                "fields": [
+                  {
+                    "name": "amount",
+                    "value": {
+                      "kind": "paramRef",
+                      "type": {
+                        "kind": "int"
+                      },
+                      "id": "amount"
+                    }
+                  },
+                  {
+                    "name": "label",
+                    "value": {
+                      "kind": "call",
+                      "type": {
+                        "kind": "str"
+                      },
+                      "definitionId": "labelFor",
+                      "arguments": [
+                        {
+                          "kind": "variant",
+                          "type": {
+                            "kind": "typeRef",
+                            "id": "Tier"
+                          },
+                          "tag": "Basic",
+                          "payload": {
+                            "kind": "unit",
+                            "type": {
+                              "kind": "unit"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "trace": {
+        "actionName": "guardedApply",
+        "inputs": [
+          {
+            "parameterId": "amount",
+            "nondetKey": "amount"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reset",
+      "name": "reset",
+      "parameters": [],
+      "guard": {
+        "kind": "boolean",
+        "type": {
+          "kind": "bool"
+        },
+        "value": true
+      },
+      "updates": [
+        {
+          "fieldId": "credit",
+          "value": {
+            "kind": "integer",
+            "type": {
+              "kind": "int"
+            },
+            "value": "20"
+          }
+        },
+        {
+          "fieldId": "tier",
+          "value": {
+            "kind": "variant",
+            "type": {
+              "kind": "typeRef",
+              "id": "Tier"
+            },
+            "tag": "Basic",
+            "payload": {
+              "kind": "unit",
+              "type": {
+                "kind": "unit"
+              }
+            }
+          }
+        },
+        {
+          "fieldId": "receipts",
+          "value": {
+            "kind": "integer",
+            "type": {
+              "kind": "int"
+            },
+            "value": "0"
+          }
+        },
+        {
+          "fieldId": "checksum",
+          "value": {
+            "kind": "defRef",
+            "type": {
+              "kind": "int"
+            },
+            "id": "baseChecksum"
+          }
+        },
+        {
+          "fieldId": "last",
+          "value": {
+            "kind": "record",
+            "type": {
+              "kind": "typeRef",
+              "id": "Receipt"
+            },
+            "fields": [
+              {
+                "name": "amount",
+                "value": {
+                  "kind": "integer",
+                  "type": {
+                    "kind": "int"
+                  },
+                  "value": "0"
+                }
+              },
+              {
+                "name": "label",
+                "value": {
+                  "kind": "call",
+                  "type": {
+                    "kind": "str"
+                  },
+                  "definitionId": "labelFor",
+                  "arguments": [
+                    {
+                      "kind": "variant",
+                      "type": {
+                        "kind": "typeRef",
+                        "id": "Tier"
+                      },
+                      "tag": "Basic",
+                      "payload": {
+                        "kind": "unit",
+                        "type": {
+                          "kind": "unit"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "trace": {
+        "actionName": "reset",
+        "inputs": []
+      }
+    }
+  ]
+}

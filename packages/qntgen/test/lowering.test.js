@@ -173,9 +173,9 @@ test("negative zero literal is canonicalized to 0", () => {
 });
 
 test("published examples load and validate independently", () => {
-  for (const name of ["counter.ir.json", "constructs.ir.json"]) {
+  for (const name of ["counter.ir.json", "constructs.ir.json", "ledger.ir.json"]) {
     const text = readFileSync(examplePath(name), "utf8");
     const ir = validateIr(text);
-    assert.equal(ir.irVersion, "0.1");
+    assert.equal(ir.irVersion, "0.2");
   }
 });

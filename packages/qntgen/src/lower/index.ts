@@ -9,6 +9,7 @@ import {
   type IrDefinition,
   type IrDocument,
   type IrExpression,
+  type IrMatchCase,
   type IrNamedType,
   type IrParameter,
   type IrStateField,
@@ -40,6 +41,13 @@ interface LowerContext {
   params: Map<string, { id: string; type: IrType }>;
   locals: Map<string, { id: string; type: IrType }>;
   allowStateRefs: boolean;
+  /** Inlined call arguments for nested action composition, keyed by callee param ID. */
+  paramExpressions?: Map<string, IrExpression>;
+}
+
+interface ActionEffect {
+  guards: IrExpression[];
+  updates: Map<string, IrExpression>;
 }
 
 interface ConstructorInfo {
@@ -317,7 +325,7 @@ class QuintLowerer {
         if (fields.kind === "row" && asArray(fields.fields).length === 0) return { kind: "unit" };
         this.fail(
           "E_UNSUPPORTED_TYPE",
-          "Tuple types are not supported by Portable Model IR 0.1.",
+          "Tuple types are not supported by Portable Model IR 0.2.",
           node,
           { context: ctx },
         );
@@ -395,8 +403,12 @@ class QuintLowerer {
       .filter((decl) => decl.kind === "typedef")
       .sort(compareIds);
 
-    // Register all named type ids before lowering fields so references resolve
-    // independently of declaration order.
+    // Register canonical named types before lowering fields so references
+    // resolve independently of declaration order. Quint resolves type aliases
+    // in compile JSON to the same type AST id, so aliases reuse the canonical
+    // named type instead of declaring a duplicate record/variant.
+    const canonicalTypeNameByAstId = new Map<string, string>();
+    const canonicalDeclIds = new Set<string>();
     for (const decl of typedefDecls) {
       const name = String(decl.name);
       const typeAst = asRecord(decl.type);
@@ -405,11 +417,39 @@ class QuintLowerer {
           definition: name,
         });
       }
+      const kind = typeAst!.kind;
+      if (kind === "rec" || kind === "sum") {
+        const astKey = typeAst!.id !== undefined ? keyOfId(typeAst!.id) : undefined;
+        let canonical = astKey !== undefined ? canonicalTypeNameByAstId.get(astKey) : undefined;
+        if (canonical === undefined) {
+          canonical = name;
+          if (astKey !== undefined) canonicalTypeNameByAstId.set(astKey, name);
+        }
+        if (astKey !== undefined) this.namedTypeIdMap.set(astKey, canonical);
+        if (decl.id !== undefined) this.namedTypeIdMap.set(keyOfId(decl.id), canonical);
+        if (canonical === name) canonicalDeclIds.add(keyOfId(decl.id));
+        continue;
+      }
+      const fields = asRecord(typeAst!.fields);
+      const emptyUnit =
+        kind === "tup" &&
+        fields !== undefined &&
+        (fields.kind === "empty" ||
+          (fields.kind === "row" && asArray(fields.fields).length === 0));
+      if (!(kind === "int" || kind === "bool" || kind === "str" || emptyUnit)) {
+        this.fail(
+          "E_UNSUPPORTED_TYPE",
+          `Unsupported typedef "${name}" of kind "${String(kind)}". Only scalar aliases, unit aliases, record and variant types are supported.`,
+          decl,
+          { definition: name },
+        );
+      }
       if (decl.id !== undefined) this.namedTypeIdMap.set(keyOfId(decl.id), name);
       if (typeAst!.id !== undefined) this.namedTypeIdMap.set(keyOfId(typeAst!.id), name);
     }
 
     for (const decl of typedefDecls) {
+      if (!canonicalDeclIds.has(keyOfId(decl.id))) continue;
       const name = String(decl.name);
       const typeAst = asRecord(decl.type)!;
       const kind = typeAst.kind;
@@ -812,6 +852,17 @@ class QuintLowerer {
     }
 
     if (target!.kind === "param") {
+      if (targetIdKey !== undefined && ctx.locals.has(targetIdKey)) {
+        const local = ctx.locals.get(targetIdKey)!;
+        return {
+          kind: "localRef",
+          type: this.lowerExprType(node, ctx),
+          id: local.id,
+        };
+      }
+      if (targetIdKey !== undefined && ctx.paramExpressions?.has(targetIdKey)) {
+        return ctx.paramExpressions.get(targetIdKey)!;
+      }
       const param = targetIdKey !== undefined ? ctx.params.get(targetIdKey) : undefined;
       if (!param) {
         this.failCtx(
@@ -860,7 +911,7 @@ class QuintLowerer {
       const decl = this.resolveTopLevelDecl(target);
       if (decl && decl.kind === "def") {
         const qualifier = decl.qualifier;
-        if (qualifier === "val") {
+        if (qualifier === "val" || qualifier === "pureval") {
           const def = this.ensureDefinition(decl, ctx);
           return {
             kind: "defRef",
@@ -921,6 +972,9 @@ class QuintLowerer {
         | "add"
         | "sub"
         | "mul"
+        | "div"
+        | "mod"
+        | "pow"
         | "eq"
         | "neq"
         | "lt"
@@ -949,6 +1003,28 @@ class QuintLowerer {
       };
     };
 
+    const booleanFold = (op: "and" | "or"): IrExpression => {
+      if (args.length < 1) {
+        this.failCtx(
+          "E_UNSUPPORTED_CONSTRUCT",
+          `Operator "${opcode}" expects at least 1 argument, found ${args.length}.`,
+          ctx,
+          node,
+        );
+      }
+      let result = this.lowerExpression(args[0]!, ctx);
+      for (let i = 1; i < args.length; i += 1) {
+        result = {
+          kind: "binary",
+          type: this.lowerExprType(node, ctx),
+          op,
+          left: result,
+          right: this.lowerExpression(args[i]!, ctx),
+        };
+      }
+      return result;
+    };
+
     switch (opcode) {
       case "iadd":
         return binary("add");
@@ -956,6 +1032,12 @@ class QuintLowerer {
         return binary("sub");
       case "imul":
         return binary("mul");
+      case "idiv":
+        return binary("div");
+      case "imod":
+        return binary("mod");
+      case "ipow":
+        return binary("pow");
       case "eq":
         return binary("eq");
       case "neq":
@@ -969,9 +1051,9 @@ class QuintLowerer {
       case "igte":
         return binary("gte");
       case "and":
-        return binary("and");
+        return booleanFold("and");
       case "or":
-        return binary("or");
+        return booleanFold("or");
       case "implies":
         return binary("implies");
       case "iff":
@@ -1107,13 +1189,15 @@ class QuintLowerer {
           payload: this.lowerExpression(args[1]!, ctx),
         };
       }
+      case "matchVariant":
+        return this.lowerMatchVariant(node, args, ctx);
       case "Tup": {
         if (args.length === 0) {
           return { kind: "unit", type: this.lowerExprType(node, ctx) };
         }
         this.failCtx(
           "E_UNSUPPORTED_TYPE",
-          `Tuple values with ${args.length} elements are not supported by Portable Model IR 0.1.`,
+          `Tuple values with ${args.length} elements are not supported by Portable Model IR 0.2.`,
           ctx,
           node,
         );
@@ -1143,7 +1227,7 @@ class QuintLowerer {
       case "ListAppend": {
         this.failCtx(
           "E_UNSUPPORTED_TYPE",
-          `Collection construct "${opcode}" is not supported by Portable Model IR 0.1.`,
+          `Collection construct "${opcode}" is not supported by Portable Model IR 0.2.`,
           ctx,
           node,
         );
@@ -1245,6 +1329,152 @@ class QuintLowerer {
     );
   }
 
+  private lowerMatchVariant(
+    node: QuintNode,
+    args: QuintNode[],
+    ctx: LowerContext,
+  ): IrExpression {
+    if (args.length < 3 || args.length % 2 !== 1) {
+      this.failCtx(
+        "E_UNSUPPORTED_CONSTRUCT",
+        `Operator "matchVariant" expects a scrutinee followed by tag/eliminator pairs, found ${args.length} argument(s).`,
+        ctx,
+        node,
+      );
+    }
+    const scrutinee = this.lowerExpression(args[0]!, ctx);
+    if (scrutinee.type.kind !== "typeRef") {
+      this.failCtx(
+        "E_TYPE_MISMATCH",
+        `matchVariant scrutinee must have a named variant type, found ${scrutinee.type.kind}.`,
+        ctx,
+        args[0]!,
+      );
+    }
+    const typeId = scrutinee.type.id;
+    const named = this.namedTypeById.get(typeId);
+    if (!named || named.kind !== "variant") {
+      this.failCtx(
+        "E_TYPE_MISMATCH",
+        `matchVariant scrutinee type "${typeId}" is not a variant type.`,
+        ctx,
+        args[0]!,
+      );
+    }
+    const declaredCases = this.variantCases.get(typeId)!;
+    const cases: IrMatchCase[] = [];
+    const seenTags = new Set<string>();
+    let sawWildcard = false;
+    for (let i = 1; i < args.length; i += 2) {
+      const labelNode = args[i]!;
+      const lambdaNode = args[i + 1]!;
+      if (labelNode.kind !== "str") {
+        this.failCtx(
+          "E_UNSUPPORTED_CONSTRUCT",
+          `matchVariant case label must be a string literal.`,
+          ctx,
+          labelNode,
+        );
+      }
+      const tag = String(labelNode.value);
+      if (tag === "_") {
+        if (sawWildcard) {
+          this.failCtx(
+            "E_DUPLICATE_TAG",
+            `Duplicate wildcard "_" case in matchVariant.`,
+            ctx,
+            labelNode,
+          );
+        }
+        if (i !== args.length - 2) {
+          this.failCtx(
+            "E_UNSUPPORTED_CONSTRUCT",
+            `Wildcard "_" case in matchVariant must be last.`,
+            ctx,
+            labelNode,
+          );
+        }
+        sawWildcard = true;
+      } else {
+        if (!declaredCases.has(tag)) {
+          this.failCtx(
+            "E_UNKNOWN_TAG",
+            `Unknown variant tag "${tag}" for type "${typeId}" in matchVariant.`,
+            ctx,
+            labelNode,
+          );
+        }
+        if (seenTags.has(tag)) {
+          this.failCtx(
+            "E_DUPLICATE_TAG",
+            `Duplicate case "${tag}" in matchVariant.`,
+            ctx,
+            labelNode,
+          );
+        }
+        seenTags.add(tag);
+      }
+      if (lambdaNode.kind !== "lambda") {
+        this.failCtx(
+          "E_UNSUPPORTED_CONSTRUCT",
+          `matchVariant case "${tag}" must be a single-parameter lambda.`,
+          ctx,
+          lambdaNode,
+        );
+      }
+      const lambdaParams = asArray(lambdaNode.params)
+        .map((raw) => asRecord(raw))
+        .filter((raw): raw is QuintNode => raw !== undefined);
+      if (lambdaParams.length !== 1) {
+        this.failCtx(
+          "E_UNSUPPORTED_CONSTRUCT",
+          `matchVariant case "${tag}" must have exactly one lambda parameter, found ${lambdaParams.length}.`,
+          ctx,
+          lambdaNode,
+        );
+      }
+      const param = lambdaParams[0]!;
+      const bodyNode = asRecord(lambdaNode.expr);
+      if (!bodyNode) {
+        this.failCtx(
+          "E_UNSUPPORTED_CONSTRUCT",
+          `matchVariant case "${tag}" has a malformed body.`,
+          ctx,
+          lambdaNode,
+        );
+      }
+      const caseLocals = new Map(ctx.locals);
+      let binding: string | undefined;
+      if (tag !== "_") {
+        const payloadType = declaredCases.get(tag)!;
+        const lambdaId = lambdaNode.id !== undefined ? keyOfId(lambdaNode.id) : undefined;
+        binding = originalParamName(String(param.name), lambdaId);
+        caseLocals.set(keyOfId(param.id), { id: binding, type: payloadType });
+      }
+      const body = this.lowerExpression(bodyNode!, { ...ctx, locals: caseLocals });
+      const matchCase: IrMatchCase = { tag, body };
+      if (binding !== undefined) matchCase.binding = binding;
+      cases.push(matchCase);
+    }
+    if (!sawWildcard) {
+      const missing = [...declaredCases.keys()].filter((tag) => !seenTags.has(tag));
+      if (missing.length > 0) {
+        this.failCtx(
+          "E_INCOMPLETE_MATCH",
+          `matchVariant is missing case(s) for tag(s): ${missing.join(", ")}. Add the cases or a trailing wildcard "_".`,
+          ctx,
+          node,
+        );
+      }
+    }
+    return {
+      kind: "matchVariant",
+      type: this.lowerExprType(node, ctx),
+      scrutinee,
+      cases,
+    };
+  }
+
   private lowerLet(node: QuintNode, ctx: LowerContext): IrExpression {
     const opdef = asRecord(node.opdef);
     if (!opdef) {
@@ -1339,7 +1569,7 @@ class QuintLowerer {
     const qualifier = String(decl.qualifier);
     const fileContext = { definition: name };
 
-    if (qualifier === "val") {
+    if (qualifier === "val" || qualifier === "pureval") {
       const valueNode = asRecord(decl.expr);
       if (!valueNode) {
         this.fail("E_UNSUPPORTED_CONSTRUCT", `Missing expression for val "${name}".`, decl, fileContext);
@@ -1483,8 +1713,46 @@ class QuintLowerer {
       locals: new Map(),
       allowStateRefs: false,
     };
+    let initBody = signature.bodyNode;
+    const localBindings: Array<{ id: string; value: IrExpression }> = [];
+    while (initBody.kind === "let") {
+      const opdef = asRecord(initBody.opdef);
+      if (!opdef) {
+        this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Malformed let binding in init.", ctx, initBody);
+      }
+      const qualifier = String(opdef!.qualifier ?? "");
+      if (qualifier === "nondet") {
+        this.failCtx(
+          "E_NONDET_INIT",
+          "Nondeterministic let binding is not allowed in init.",
+          ctx,
+          initBody,
+        );
+      }
+      if (qualifier !== "val") {
+        this.failCtx(
+          "E_UNSUPPORTED_INIT",
+          `Only pure val let bindings are supported in init (found qualifier "${qualifier}").`,
+          ctx,
+          initBody,
+        );
+      }
+      const valueNode = asRecord(opdef!.expr);
+      const nextBody = asRecord(initBody.expr);
+      if (!valueNode || !nextBody) {
+        this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Malformed let binding expression in init.", ctx, initBody);
+      }
+      const value = this.lowerExpression(valueNode!, ctx);
+      const id = String(opdef!.name);
+      if (id.length === 0) {
+        this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Let binding in init has an empty name.", ctx, initBody);
+      }
+      localBindings.push({ id, value });
+      ctx.locals.set(keyOfId(opdef!.id), { id, type: value.type });
+      initBody = nextBody!;
+    }
     const items: QuintNode[] = [];
-    this.flattenActionAll(signature.bodyNode, ctx, items);
+    this.flattenActionAll(initBody, ctx, items);
     const assignments: IrAssignment[] = [];
     for (const item of items) {
       if (item.kind === "app" && item.opcode === "assign") {
@@ -1513,7 +1781,7 @@ class QuintLowerer {
       if (item.kind === "let" && asRecord(item.opdef)?.qualifier === "val") {
         this.failCtx(
           "E_UNSUPPORTED_INIT",
-          "Local let bindings around init assignments are not supported.",
+          "Local let bindings must wrap the whole init action.",
           ctx,
           item,
         );
@@ -1533,8 +1801,359 @@ class QuintLowerer {
         item,
       );
     }
+    for (const assignment of assignments) {
+      let value = assignment.value;
+      for (let i = localBindings.length - 1; i >= 0; i -= 1) {
+        const binding = localBindings[i]!;
+        value = {
+          kind: "let",
+          type: value.type,
+          id: binding.id,
+          value: binding.value,
+          body: value,
+        };
+      }
+      assignment.value = value;
+    }
     this.checkCoverage(assignments, ctx, "initial assignment");
     return assignments;
+  }
+
+  private emptyActionEffect(): ActionEffect {
+    return { guards: [], updates: new Map() };
+  }
+
+  private actionConjunction(guards: IrExpression[]): IrExpression {
+    if (guards.length === 0) return this.booleanLiteral(true);
+    let guard = guards[0]!;
+    for (let i = 1; i < guards.length; i += 1) {
+      guard = {
+        kind: "binary",
+        type: { kind: "bool" },
+        op: "and",
+        left: guard,
+        right: guards[i]!,
+      };
+    }
+    return guard;
+  }
+
+  private mergeActionEffects(
+    target: ActionEffect,
+    incoming: ActionEffect,
+    ctx: LowerContext,
+    actionName: string,
+    node: QuintNode,
+  ): void {
+    for (const guard of incoming.guards) target.guards.push(guard);
+    for (const [fieldId, value] of incoming.updates) {
+      if (target.updates.has(fieldId)) {
+        this.failCtx(
+          "E_DUPLICATE_UPDATE",
+          `Multiple updates to state field "${fieldId}" in action "${actionName}".`,
+          ctx,
+          node,
+        );
+      }
+      target.updates.set(fieldId, value);
+    }
+  }
+
+  private wrapLetAround(expression: IrExpression, id: string, value: IrExpression): IrExpression {
+    return {
+      kind: "let",
+      type: expression.type,
+      id,
+      value,
+      body: expression,
+    };
+  }
+
+  private mergeConditionalEffect(
+    condition: IrExpression,
+    thenEffect: ActionEffect,
+    elseEffect: ActionEffect,
+    ctx: LowerContext,
+    actionName: string,
+    node: QuintNode,
+  ): ActionEffect {
+    const thenFields = [...thenEffect.updates.keys()];
+    const elseFields = new Set(elseEffect.updates.keys());
+    if (
+      thenFields.length !== elseFields.size ||
+      thenFields.some((fieldId) => !elseFields.has(fieldId))
+    ) {
+      this.failCtx(
+        "E_CONDITIONAL_UPDATE",
+        `Conditional action branches in action "${actionName}" must update the same state fields.`,
+        ctx,
+        node,
+      );
+    }
+    const thenGuard = this.actionConjunction(thenEffect.guards);
+    const elseGuard = this.actionConjunction(elseEffect.guards);
+    const isTrueLiteral = (expression: IrExpression): boolean =>
+      expression.kind === "boolean" && expression.value === true;
+    const guards: IrExpression[] = [];
+    if (!(isTrueLiteral(thenGuard) && isTrueLiteral(elseGuard))) {
+      guards.push({
+        kind: "if",
+        type: { kind: "bool" },
+        condition,
+        then: thenGuard,
+        else: elseGuard,
+      });
+    }
+    const updates = new Map<string, IrExpression>();
+    for (const fieldId of thenFields) {
+      const thenValue = thenEffect.updates.get(fieldId)!;
+      const elseValue = elseEffect.updates.get(fieldId)!;
+      updates.set(fieldId, {
+        kind: "if",
+        type: thenValue.type,
+        condition,
+        then: thenValue,
+        else: elseValue,
+      });
+    }
+    return { guards, updates };
+  }
+
+  private lowerActionLet(
+    node: QuintNode,
+    ctx: LowerContext,
+    actionName: string,
+    actionStack: Set<string>,
+  ): ActionEffect {
+    const opdef = asRecord(node.opdef);
+    if (!opdef) {
+      this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Malformed let binding in action.", ctx, node);
+    }
+    const qualifier = String(opdef!.qualifier ?? "");
+    if (qualifier === "nondet") {
+      this.failCtx(
+        "E_UNSUPPORTED_NONDET",
+        `Nondeterministic bindings are only supported in step actions, not in action "${actionName}".`,
+        ctx,
+        node,
+      );
+    }
+    if (qualifier !== "val") {
+      this.failCtx(
+        "E_UNSUPPORTED_CONSTRUCT",
+        `Only pure val let bindings are supported in action "${actionName}" (found qualifier "${qualifier}").`,
+        ctx,
+        node,
+      );
+    }
+    const valueNode = asRecord(opdef!.expr);
+    const bodyNode = asRecord(node.expr);
+    if (!valueNode || !bodyNode) {
+      this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Malformed let binding expression in action.", ctx, node);
+    }
+    const localId = String(opdef!.name);
+    if (localId.length === 0) {
+      this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Let binding in action has an empty name.", ctx, node);
+    }
+    const value = this.lowerExpression(valueNode!, ctx);
+    const newLocals = new Map(ctx.locals);
+    newLocals.set(keyOfId(opdef!.id), { id: localId, type: value.type });
+    const bodyCtx: LowerContext = { ...ctx, locals: newLocals };
+    const effect = this.lowerActionNode(bodyNode!, bodyCtx, actionName, actionStack);
+    return {
+      guards: effect.guards.map((guard) => this.wrapLetAround(guard, localId, value)),
+      updates: new Map(
+        [...effect.updates].map(([fieldId, updateValue]) => [
+          fieldId,
+          this.wrapLetAround(updateValue, localId, value),
+        ]),
+      ),
+    };
+  }
+
+  private resolveActionCallTarget(
+    node: QuintNode,
+  ): { decl: QuintNode; args: QuintNode[] } | undefined {
+    let target: QuintNode | undefined;
+    let args: QuintNode[] = [];
+    if (node.kind === "name") {
+      target = this.resolveTarget(node);
+    } else if (node.kind === "app") {
+      const opcode = String(node.opcode);
+      if (
+        opcode === "actionAny" ||
+        opcode === "actionAll" ||
+        opcode === "assign" ||
+        opcode === "ite" ||
+        opcode === "oneOf"
+      ) {
+        return undefined;
+      }
+      target = this.resolveTarget(node);
+      args = asArray(node.args)
+        .map((arg) => asRecord(arg))
+        .filter((arg): arg is QuintNode => arg !== undefined);
+    } else {
+      return undefined;
+    }
+    if (!target || target.kind !== "def" || target.qualifier !== "action") return undefined;
+    const decl = this.resolveTopLevelDecl(target);
+    if (!decl || decl.kind !== "def" || decl.qualifier !== "action") return undefined;
+    return { decl, args };
+  }
+
+  private lowerActionCall(
+    node: QuintNode,
+    decl: QuintNode,
+    args: QuintNode[],
+    ctx: LowerContext,
+    actionName: string,
+    actionStack: Set<string>,
+  ): ActionEffect {
+    const calleeName = String(decl.name);
+    const calleeKey = decl.id !== undefined ? keyOfId(decl.id) : calleeName;
+    if (actionStack.has(calleeKey)) {
+      this.failCtx(
+        "E_RECURSIVE_DEF",
+        `Recursive action composition involving "${calleeName}" is not supported.`,
+        ctx,
+        node,
+      );
+    }
+    const signature = this.functionSignature(decl, calleeName);
+    if (args.length !== signature.params.length) {
+      this.failCtx(
+        "E_ARITY_MISMATCH",
+        `Action "${calleeName}" expects ${signature.params.length} argument(s), found ${args.length}.`,
+        ctx,
+        node,
+      );
+    }
+    const paramExpressions = new Map<string, IrExpression>();
+    for (let i = 0; i < signature.params.length; i += 1) {
+      const param = signature.params[i]!;
+      paramExpressions.set(param.declParamIdKey, this.lowerExpression(args[i]!, ctx));
+    }
+    const calleeCtx: LowerContext = {
+      contextKind: "action",
+      definitionName: calleeName,
+      params: new Map(),
+      locals: new Map(),
+      allowStateRefs: true,
+      paramExpressions,
+    };
+    const nextStack = new Set(actionStack);
+    nextStack.add(calleeKey);
+    return this.lowerActionNode(signature.bodyNode, calleeCtx, calleeName, nextStack);
+  }
+
+  private lowerActionNode(
+    node: QuintNode,
+    ctx: LowerContext,
+    actionName: string,
+    actionStack: Set<string>,
+  ): ActionEffect {
+    if (node.kind === "let") {
+      return this.lowerActionLet(node, ctx, actionName, actionStack);
+    }
+    if (node.kind === "lambda") {
+      this.failCtx(
+        "E_UNSUPPORTED_CONSTRUCT",
+        `Nested lambda in action "${actionName}" is not supported.`,
+        ctx,
+        node,
+      );
+    }
+    if (node.kind === "app") {
+      const opcode = String(node.opcode);
+      if (opcode === "actionAll") {
+        const effect = this.emptyActionEffect();
+        for (const raw of asArray(node.args)) {
+          const arg = asRecord(raw);
+          if (!arg) {
+            this.failCtx("E_UNSUPPORTED_CONSTRUCT", "Malformed actionAll argument.", ctx, node);
+          }
+          const incoming = this.lowerActionNode(arg!, ctx, actionName, actionStack);
+          this.mergeActionEffects(effect, incoming, ctx, actionName, arg!);
+        }
+        return effect;
+      }
+      if (opcode === "assign") {
+        const assignment = this.parseAssignment(node, ctx, `action "${actionName}"`);
+        const effect = this.emptyActionEffect();
+        effect.updates.set(assignment.fieldId, assignment.value);
+        return effect;
+      }
+      if (opcode === "ite") {
+        const args = asArray(node.args).map((arg) => asRecord(arg)!);
+        if (args.length !== 3) {
+          this.failCtx(
+            "E_UNSUPPORTED_CONSTRUCT",
+            `Conditional action expects 3 arguments, found ${args.length}.`,
+            ctx,
+            node,
+          );
+        }
+        const condition = this.lowerExpression(args[0]!, ctx);
+        if (condition.type.kind !== "bool") {
+          this.failCtx(
+            "E_TYPE_MISMATCH",
+            `Conditional action condition in action "${actionName}" must have type bool, found ${condition.type.kind}.`,
+            ctx,
+            args[0]!,
+          );
+        }
+        const thenEffect = this.lowerActionNode(args[1]!, ctx, actionName, actionStack);
+        const elseEffect = this.lowerActionNode(args[2]!, ctx, actionName, actionStack);
+        return this.mergeConditionalEffect(
+          condition,
+          thenEffect,
+          elseEffect,
+          ctx,
+          actionName,
+          node,
+        );
+      }
+      if (opcode === "actionAny") {
+        this.failCtx(
+          "E_NESTED_ANY",
+          `Nested any is not supported in action "${actionName}".`,
+          ctx,
+          node,
+        );
+      }
+      if (opcode === "oneOf") {
+        this.failCtx(
+          "E_UNSUPPORTED_NONDET",
+          "Nondeterministic oneOf is not allowed in an action body.",
+          ctx,
+          node,
+        );
+      }
+    }
+    const actionCall = this.resolveActionCallTarget(node);
+    if (actionCall) {
+      return this.lowerActionCall(
+        node,
+        actionCall.decl,
+        actionCall.args,
+        ctx,
+        actionName,
+        actionStack,
+      );
+    }
+    const guard = this.lowerExpression(node, ctx);
+    if (guard.type.kind !== "bool") {
+      this.failCtx(
+        "E_TYPE_MISMATCH",
+        `Guard expression in action "${actionName}" must have type bool, found ${guard.type.kind}.`,
+        ctx,
+        node,
+      );
+    }
+    const effect = this.emptyActionEffect();
+    effect.guards.push(guard);
+    return effect;
   }
 
   private lowerActionBody(decl: QuintNode, inputs: IrTraceInput[]): IrAction {
@@ -1557,98 +2176,16 @@ class QuintLowerer {
       locals: new Map(),
       allowStateRefs: true,
     };
-    const items: QuintNode[] = [];
-    this.flattenActionAll(signature.bodyNode, ctx, items);
-
-    const guardExpressions: IrExpression[] = [];
-    const updates: IrAssignment[] = [];
-    const seenFields = new Set<string>();
-
-    for (const item of items) {
-      if (item.kind === "app" && item.opcode === "assign") {
-        const assignment = this.parseAssignment(item, ctx, `action "${actionName}"`);
-        if (seenFields.has(assignment.fieldId)) {
-          this.failCtx(
-            "E_DUPLICATE_UPDATE",
-            `Multiple updates to state field "${assignment.fieldId}" in action "${actionName}".`,
-            ctx,
-            item,
-          );
-        }
-        seenFields.add(assignment.fieldId);
-        updates.push(assignment);
-        continue;
-      }
-      if (item.kind === "app" && item.opcode === "actionAny") {
-        this.failCtx(
-          "E_NESTED_ANY",
-          `Nested any is not supported in action "${actionName}".`,
-          ctx,
-          item,
-        );
-      }
-      if (item.kind === "app" && item.opcode === "ite") {
-        this.failCtx(
-          "E_CONDITIONAL_UPDATE",
-          `Conditional updates are not supported in action "${actionName}".`,
-          ctx,
-          item,
-        );
-      }
-      if (item.kind === "let") {
-        if (asRecord(item.opdef)?.qualifier === "nondet") {
-          this.failCtx(
-            "E_UNSUPPORTED_NONDET",
-            `Nondeterministic bindings are only supported in step actions, not in action "${actionName}".`,
-            ctx,
-            item,
-          );
-        }
-        this.failCtx(
-          "E_CONDITIONAL_UPDATE",
-          `Let-bound action composition is not supported in action "${actionName}".`,
-          ctx,
-          item,
-        );
-      }
-      if (item.kind === "lambda") {
-        this.failCtx(
-          "E_UNSUPPORTED_CONSTRUCT",
-          `Nested lambda in action "${actionName}" is not supported.`,
-          ctx,
-          item,
-        );
-      }
-      // Remaining items are guard expressions (boolean conditions).
-      const guard = this.lowerExpression(item, ctx);
-      if (guard.type.kind !== "bool") {
-        this.failCtx(
-          "E_TYPE_MISMATCH",
-          `Guard expression in action "${actionName}" must have type bool, found ${guard.type.kind}.`,
-          ctx,
-          item,
-        );
-      }
-      guardExpressions.push(guard);
-    }
-
+    const actionStack = new Set<string>();
+    if (decl.id !== undefined) actionStack.add(keyOfId(decl.id));
+    else actionStack.add(actionName);
+    const effect = this.lowerActionNode(signature.bodyNode, ctx, actionName, actionStack);
+    const updates: IrAssignment[] = [...effect.updates].map(([fieldId, value]) => ({
+      fieldId,
+      value,
+    }));
     this.checkCoverage(updates, ctx, "update");
-
-    let guard: IrExpression;
-    if (guardExpressions.length === 0) {
-      guard = this.booleanLiteral(true);
-    } else {
-      guard = guardExpressions[0]!;
-      for (let i = 1; i < guardExpressions.length; i += 1) {
-        guard = {
-          kind: "binary",
-          type: { kind: "bool" },
-          op: "and",
-          left: guard,
-          right: guardExpressions[i]!,
-        };
-      }
-    }
+    const guard = this.actionConjunction(effect.guards);
 
     return {
       id: actionName,
@@ -1778,7 +2315,7 @@ class QuintLowerer {
     if (!domain || domain.kind !== "app" || domain.opcode !== "Set") {
       this.failCtx(
         "E_UNSUPPORTED_NONDET",
-        `Nondet binding "${String(asRecord(node.opdef)?.name ?? "?")}" requires oneOf(Set(...)) with literal choices in Portable Model IR 0.1.`,
+        `Nondet binding "${String(asRecord(node.opdef)?.name ?? "?")}" requires oneOf(Set(...)) with literal choices in Portable Model IR 0.2.`,
         ctx,
         node,
       );
@@ -2150,7 +2687,7 @@ class QuintLowerer {
 
 /**
  * Lower a Quint compile JSON document (raw text or losslessly parsed object)
- * into Portable Model IR 0.1. Throws CompileError with structured diagnostics
+ * into Portable Model IR 0.2. Throws CompileError with structured diagnostics
  * for any unsupported or ambiguous Quint construct.
  */
 export function lowerQuintJson(

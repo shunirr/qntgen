@@ -210,7 +210,7 @@ const mutants = [
     id: "dart-codegen-ir-version",
     pkg: "qntgen_dart",
     file: "packages/qntgen_dart/lib/src/ir/ir_loader.dart",
-    target: "  if (_string(root['irVersion'], r'$.irVersion') != '0.1') {",
+    target: "  if (_string(root['irVersion'], r'$.irVersion') != '0.2') {",
     replacement: "  if (_string(root['irVersion'], r'$.irVersion') == '9.9') {",
     testCmd: (tmpRoot) =>
       dartTestCommand(tmpRoot, "qntgen_dart", ["test/codegen_test.dart"], [

@@ -48,6 +48,7 @@ class DartEmitter {
         '// ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers',
       )
       ..writeln();
+    _emitIntegerHelpers(out, ir);
     if (_usesUnit(ir)) {
       out.writeln('final class QuintUnit {');
       out.writeln('  const QuintUnit();');
@@ -417,6 +418,12 @@ class DartEmitter {
             return '($left - $right)';
           case 'mul':
             return '($left * $right)';
+          case 'div':
+            return '_qntgenDiv($left, $right)';
+          case 'mod':
+            return '_qntgenMod($left, $right)';
+          case 'pow':
+            return '_qntgenPow($left, $right)';
           case 'eq':
             return '($left == $right)';
           case 'neq':
@@ -482,8 +489,112 @@ class DartEmitter {
         return _object(variantCase['payload'])['kind'] == 'unit'
             ? 'const $caseClass()'
             : '$caseClass(${inner(expression['payload'])})';
+      case 'matchVariant':
+        final scrutinee = _object(expression['scrutinee']);
+        final variantTypeId = _text(_object(scrutinee['type'])['id']);
+        final scrutineeCode = inner(scrutinee);
+        final arms = <String>[];
+        for (final matchCase in _objects(expression['cases'])) {
+          final tag = _text(matchCase['tag']);
+          final body = _object(matchCase['body']);
+          var pattern = '_';
+          var caseLocals = locals;
+          if (tag != '_') {
+            final caseClass = names.variantCase(variantTypeId, tag);
+            final variantCase = _objects(
+              _findType(names.ir, variantTypeId)['cases'],
+            ).firstWhere((item) => item['tag'] == tag);
+            final payload = _object(variantCase['payload']);
+            final binding = matchCase['binding'] is String
+                ? _text(matchCase['binding'])
+                : null;
+            if (binding != null && _referencesLocal(body, binding)) {
+              if (payload['kind'] == 'unit') {
+                caseLocals = {...locals, binding: 'const QuintUnit()'};
+                pattern = '$caseClass()';
+              } else {
+                final dartLocal = '_mv${counter[0]++}';
+                caseLocals = {...locals, binding: dartLocal};
+                pattern = '$caseClass(value: final $dartLocal)';
+              }
+            } else {
+              pattern = '$caseClass()';
+            }
+          }
+          final bodyCode = _expr(
+            body,
+            names,
+            stateRef: stateRef,
+            actionId: actionId,
+            definitionId: definitionId,
+            topLevel: topLevel,
+            paramBindings: paramBindings,
+            locals: caseLocals,
+            localCounter: counter,
+          );
+          arms.add('$pattern => $bodyCode');
+        }
+        return '(switch ($scrutineeCode) { ${arms.join(', ')} })';
     }
     throw StateError('Unsupported validated expression ${expression['kind']}.');
+  }
+
+  void _emitIntegerHelpers(StringBuffer out, IrObject ir) {
+    if (_usesBinaryOp(ir, 'div')) {
+      out.writeln('BigInt _qntgenDiv(BigInt left, BigInt right) {');
+      out.writeln('  if (right == BigInt.zero) {');
+      out.writeln("    throw StateError('Quint division by zero');");
+      out.writeln('  }');
+      out.writeln('  return left ~/ right;');
+      out.writeln('}');
+      out.writeln();
+    }
+    if (_usesBinaryOp(ir, 'mod')) {
+      out.writeln('BigInt _qntgenMod(BigInt left, BigInt right) {');
+      out.writeln('  if (right == BigInt.zero) {');
+      out.writeln("    throw StateError('Quint modulus by zero');");
+      out.writeln('  }');
+      out.writeln('  return left.remainder(right);');
+      out.writeln('}');
+      out.writeln();
+    }
+    if (_usesBinaryOp(ir, 'pow')) {
+      out.writeln('BigInt _qntgenPow(BigInt base, BigInt exponent) {');
+      out.writeln('  if (exponent < BigInt.zero) {');
+      out.writeln(
+        "    throw StateError('Quint exponentiation is undefined for a negative exponent');",
+      );
+      out.writeln('  }');
+      out.writeln('  if (base == BigInt.zero && exponent == BigInt.zero) {');
+      out.writeln("    throw StateError('Quint 0^0 is undefined');");
+      out.writeln('  }');
+      out.writeln('  var result = BigInt.one;');
+      out.writeln('  var factor = base;');
+      out.writeln('  var remaining = exponent;');
+      out.writeln('  while (remaining > BigInt.zero) {');
+      out.writeln('    if (remaining.isOdd) {');
+      out.writeln('      result *= factor;');
+      out.writeln('    }');
+      out.writeln('    remaining = remaining ~/ BigInt.from(2);');
+      out.writeln('    if (remaining > BigInt.zero) {');
+      out.writeln('      factor *= factor;');
+      out.writeln('    }');
+      out.writeln('  }');
+      out.writeln('  return result;');
+      out.writeln('}');
+      out.writeln();
+    }
+  }
+
+  bool _usesBinaryOp(Object? raw, String op) {
+    if (raw is Map<String, Object?>) {
+      if (raw['kind'] == 'binary' && raw['op'] == op) return true;
+      return raw.values.any((value) => _usesBinaryOp(value, op));
+    }
+    if (raw is List<Object?>) {
+      return raw.any((value) => _usesBinaryOp(value, op));
+    }
+    return false;
   }
 
   void _emitEquality(StringBuffer out, String name, List<String> fields) {
@@ -851,6 +962,13 @@ void main() {
         return _referencesParam(_object(expression['record']), paramId);
       case 'variant':
         return _referencesParam(_object(expression['payload']), paramId);
+      case 'matchVariant':
+        if (_referencesParam(_object(expression['scrutinee']), paramId)) {
+          return true;
+        }
+        return _objects(
+          expression['cases'],
+        ).any((item) => _referencesParam(_object(item['body']), paramId));
       default:
         return false;
     }
@@ -888,6 +1006,17 @@ void main() {
         return _referencesLocal(_object(expression['record']), localId);
       case 'variant':
         return _referencesLocal(_object(expression['payload']), localId);
+      case 'matchVariant':
+        if (_referencesLocal(_object(expression['scrutinee']), localId)) {
+          return true;
+        }
+        for (final matchCase in _objects(expression['cases'])) {
+          if (matchCase['binding'] == localId) continue;
+          if (_referencesLocal(_object(matchCase['body']), localId)) {
+            return true;
+          }
+        }
+        return false;
       default:
         return false;
     }

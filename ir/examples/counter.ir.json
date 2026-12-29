@@ -1,10 +1,10 @@
 {
-  "irVersion": "0.1",
+  "irVersion": "0.2",
   "module": "counter",
   "source": {
     "quintVersion": "0.35.1",
     "generatorVersion": "0.1.0",
-    "fingerprint": "839bac5b5ce2a0002c2216221228213c3d762163e2f58800963d52e1ecfc1d95",
+    "fingerprint": "b9441c7a6124cdec49e4d244e5486cc0b5cc6b9c2b14e42151b3895f4c7001e4",
     "mainFile": "tests/fixtures/phase0/counter.qnt"
   },
   "types": [],

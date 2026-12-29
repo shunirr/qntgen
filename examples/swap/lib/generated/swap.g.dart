@@ -1,9 +1,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // mainFile: examples/swap/specs/swap.qnt
 // quintVersion: 0.35.1
-// irVersion: 0.1
+// irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 8fc571e0bacf91612da533a57d407181a86314e44c07fc248395cb1a8f6d99ec
+// fingerprint: d63a94da7ca5aa235819ede2662504aaf14cc3ab1c5b9780af3b314647bc41df
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class SwapState {

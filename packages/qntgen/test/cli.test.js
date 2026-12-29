@@ -79,7 +79,7 @@ test("qntgen compile preserves existing output when validation fails", () => {
     `module broken {
   var x: int
   action init = x' = 0
-  action go = x' = x / 2
+  action go = all { Set(1).forall(y => y > 0), x' = x + 1 }
   action step = go
 }
 `,

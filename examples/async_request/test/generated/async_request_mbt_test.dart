@@ -1,9 +1,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // mainFile: examples/async_request/specs/async_request.qnt
 // quintVersion: 0.35.1
-// irVersion: 0.1
+// irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
+// fingerprint: 17f3717c023078256933c5e3d1f92315040598c31357934409cfe4e51d62b788
 import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';

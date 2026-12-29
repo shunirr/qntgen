@@ -1,0 +1,13 @@
+name: ledger_example
+description: Ledger example exercising aliases, match, integer operators, local vals, conditionals, and action composition.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  qntgen_mbt:
+    path: ../../packages/qntgen_mbt
+  test: ^1.34.0

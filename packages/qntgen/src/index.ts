@@ -14,7 +14,7 @@ export interface CompileOptions extends LowerOptions {
 }
 
 /**
- * Compile a Quint source file to validated Portable Model IR 0.1.
+ * Compile a Quint source file to validated Portable Model IR 0.2.
  * Invokes the pinned Quint CLI as a child process with an argument array and
  * parses its JSON output losslessly.
  */
@@ -110,6 +110,7 @@ export {
   type IrDefinition,
   type IrDocument,
   type IrExpression,
+  type IrMatchCase,
   type IrNamedType,
   type IrParameter,
   type IrStateField,

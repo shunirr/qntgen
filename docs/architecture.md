@@ -23,7 +23,7 @@ flowchart TD
     subgraph generation["Generation path (deterministic, no AI)"]
         FC["Official Quint CLI<br/>quint compile --target=json"] --> QIR["Quint typed JSON IR"]
         QIR --> FE["TypeScript frontend<br/>subset check + semantic validation + lowering"]
-        FE --> IR["Portable Model IR 0.1 (.json)"]
+        FE --> IR["Portable Model IR 0.2 (.json)"]
         IR --> B["Dart generator (qntgen_dart)<br/>strict IR revalidation + emission"]
         B --> D["Production Dart<br/><module>.g.dart"]
         B --> H["MBT harness<br/><module>.mbt.g.dart + _mbt_test.dart"]

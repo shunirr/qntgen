@@ -11,8 +11,8 @@ function cloneExample(name) {
 test("rejects duplicate JSON object keys at root with E_DUPLICATE_KEY", () => {
   const text = readFileSync(examplePath("counter.ir.json"), "utf8");
   const duplicated = text.replace(
-    '"irVersion": "0.1",',
-    '"irVersion": "0.1",\n  "irVersion": "0.1",',
+    '"irVersion": "0.2",',
+    '"irVersion": "0.2",\n  "irVersion": "0.2",',
   );
   assert.notEqual(duplicated, text);
   const error = assertCompileError(() => validateIr(duplicated), "E_DUPLICATE_KEY");
@@ -160,6 +160,33 @@ test("rejects incomplete record values and bad variant tags", () => {
   const statusUpdate = go.updates.find((u) => u.fieldId === "status");
   statusUpdate.value.tag = "Unknown";
   assertCompileError(() => validateIr(badTag), "E_UNKNOWN_TAG");
+});
+
+test("rejects malformed matchVariant IR cases and incomplete matches", () => {
+  const missingBinding = cloneExample("ledger.ir.json");
+  const label = missingBinding.definitions.find((def) => def.id === "labelFor");
+  delete label.body.cases[0].binding;
+  assertCompileError(() => validateIr(missingBinding), "E_INVALID_MATCH_BINDING");
+
+  const wildcardBinding = cloneExample("ledger.ir.json");
+  const premium = wildcardBinding.definitions.find((def) => def.id === "isPremium");
+  premium.body.cases[1].binding = "payload";
+  assertCompileError(() => validateIr(wildcardBinding), "E_INVALID_MATCH_BINDING");
+
+  const unknownTag = cloneExample("ledger.ir.json");
+  const labelUnknown = unknownTag.definitions.find((def) => def.id === "labelFor");
+  labelUnknown.body.cases[0].tag = "Missing";
+  assertCompileError(() => validateIr(unknownTag), "E_UNKNOWN_TAG");
+
+  const duplicateTag = cloneExample("ledger.ir.json");
+  const labelDuplicate = duplicateTag.definitions.find((def) => def.id === "labelFor");
+  labelDuplicate.body.cases[1].tag = "Basic";
+  assertCompileError(() => validateIr(duplicateTag), "E_DUPLICATE_TAG");
+
+  const incomplete = cloneExample("ledger.ir.json");
+  const premiumIncomplete = incomplete.definitions.find((def) => def.id === "isPremium");
+  premiumIncomplete.body.cases = [premiumIncomplete.body.cases[0]];
+  assertCompileError(() => validateIr(incomplete), "E_INCOMPLETE_MATCH");
 });
 
 test("rejects unknown named type references", () => {

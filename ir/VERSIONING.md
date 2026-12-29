@@ -1,9 +1,11 @@
 # Portable Model IR versions
 
 The exact string `irVersion` selects both the schema and operational semantics.
-Version 0.1 uses Draft-07. Package releases, the source Quint CLI version and
-the frontend generator version are recorded independently. Updating a package
-does not itself change the IR contract.
+Version 0.2 uses Draft-07. It is an additive expansion of 0.1: it adds the
+`div`, `mod`, and `pow` binary operators and the `matchVariant` expression.
+Package releases, the source Quint CLI version and the frontend generator
+version are recorded independently. Updating a package does not itself change
+the IR contract.
 
 Readers dispatch on the exact version before validation. Reject missing or
 unknown versions, unknown fields, kinds and operators, and invalid references
@@ -20,7 +22,7 @@ Conversion between versions requires an explicit semantics-preserving migration.
 
 Use UTF-8, deterministic declaration and property order, LF JSON formatting and
 project-relative slash-separated paths with no dot segments. Omit timestamps.
-The 0.1 fingerprint is lowercase SHA-256 of a sequence of length-prefixed
+The 0.2 fingerprint (unchanged encoding from 0.1) is lowercase SHA-256 of a sequence of length-prefixed
 byte strings. For each component append its unpadded decimal byte length in
 ASCII, one ASCII colon, then the bytes. Strings use UTF-8. In order, include:
 

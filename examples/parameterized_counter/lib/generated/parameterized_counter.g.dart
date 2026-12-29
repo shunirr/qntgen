@@ -1,9 +1,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // mainFile: examples/parameterized_counter/specs/parameterized_counter.qnt
 // quintVersion: 0.35.1
-// irVersion: 0.1
+// irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: fd571cf681936095c7b566149ce09ba240e9cba8422d33fa906bd94c565b40b6
+// fingerprint: 337573265af73581a02f78b1007d59202100b738ffa47020e269abcada58fa62
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class ParameterizedCounterState {

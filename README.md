@@ -111,18 +111,70 @@ GitHub Actions runs all of the above on every push and pull request — see [`.g
 
 | Document | Contents |
 | --- | --- |
-| [`docs/supported-subset.md`](docs/supported-subset.md) | Exactly which Quint constructs v0.1.0 supports, and what is rejected or deferred |
+| [`docs/quint-coverage.md`](docs/quint-coverage.md) | Scored Quint coverage dashboard, covered constructs/keywords, opcode list, and counting methodology |
+| [`docs/supported-subset.md`](docs/supported-subset.md) | Exactly which Quint constructs are supported, and what is rejected or deferred |
 | [`docs/usage.md`](docs/usage.md) | Step-by-step workflow, CLI reference, troubleshooting, known MBT limitations |
 | [`docs/architecture.md`](docs/architecture.md) | Architecture diagram, module boundaries, oracle separation, provenance & fingerprinting |
 | [`docs/release.md`](docs/release.md) | v0.1.0 release gate checklist and packaging validation |
-| [`ir/SEMANTICS.md`](ir/SEMANTICS.md) | Executable semantics of Portable Model IR 0.1 |
+| [`ir/SEMANTICS.md`](ir/SEMANTICS.md) | Executable semantics of Portable Model IR 0.2 |
 | [`ir/VERSIONING.md`](ir/VERSIONING.md) | IR versioning policy and reproducible-provenance rules |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Full design document (background, requirements, phases) |
 | [`LICENSE`](LICENSE) | MIT license |
 
+## Quint coverage
+
+qntgen v0.1.0 supports an executable state-machine subset of Quint. The current
+coverage (with Portable Model IR 0.2) is:
+
+| Area | Supported / total | Coverage |
+| --- | ---: | ---: |
+| Types | 8 / 12 | 67% |
+| Definitions and bindings | 5 / 7 | 71% |
+| Expressions and operators | 13 / 16 | 81% |
+| Actions and transitions | 9 / 12 | 75% |
+| Modules and entrypoints | 2 / 4 | 50% |
+| **Surface-language checklist** | **37 / 51** | **73%** |
+| **Official Quint builtin opcodes (full support)** | **27 / 93** | **29%** |
+
+**Covered constructs and keywords**
+
+- **Types:** `int`, `bool`, `str`, unit, named records (`type R = { ... }`),
+  named variants (`type V = A | B(T)`), scalar/unit type aliases, and
+  record/variant aliases.
+- **Definitions:** top-level `pure val` / `val`, non-recursive `pure def`,
+  local `val` / nested `let` shadowing in pure expressions, and action-local
+  / `init`-local `val` bindings.
+- **Expressions:** literals, references, `if`/`else`, `let`, unary `-`/`not`,
+  `+`, `-`, `*`, `/` (`idiv`), `%` (`imod`), `^` (`ipow`), comparisons,
+  `and`/`or`/`implies`/`iff` (including n-ary `and { ... }` / `or { ... }`),
+  records/field access, variants, pure `def` calls, and `match` /
+  `matchVariant` with payload bindings and `_` wildcards.
+- **Actions:** named guarded actions, exhaustive simultaneous updates,
+  conditional updates (`if` branches), named action composition with parameter
+  substitution, `any` event dispatch, single named-action step, deterministic
+  `init`, `nondet ... oneOf(Set(...))` finite input bindings, and custom
+  `--init` / `--step` entrypoints.
+
+**Deferred / out of scope:** `List`, general `Set`, `Map`, non-unit tuples,
+collection operators/quantifiers, recursive defs, lambdas/higher-order values,
+module `import`/`export`, nested `any`, sequential `then`, temporal/fairness
+properties, and nondeterministic or parameterized `init`. Invariants and
+temporal properties are verified by official Quint, not compiled into the
+implementation. See [`docs/quint-coverage.md`](docs/quint-coverage.md) for the
+full itemized checklist and [`docs/supported-subset.md`](docs/supported-subset.md)
+for the exact contract and diagnostics.
+
 ## Status (v0.1.0)
 
-Initial release. The supported Quint subset covers `int`/`bool`/`str`/`unit`, named records and variants, pure `val`/`def` definitions, guarded named actions with exhaustive simultaneous updates, `any` dispatch, and `nondet` input bindings. Collections (`List`, `Set`, `Map`), non-unit tuples, division/modulo, `matchVariant`, recursive definitions, and module imports are **not** supported yet — see [`docs/supported-subset.md`](docs/supported-subset.md). npm and pub.dev packages are prepared but **not published**; publication requires explicit developer approval ([`docs/release.md`](docs/release.md)).
+The supported subset now covers the constructs listed above, including integer
+division/modulo/exponentiation, variant `match`/`matchVariant`, conditional
+updates, action-local bindings, action composition, and transparent type
+aliases. Collections (`List`, `Set`, `Map`), non-unit tuples, recursion, and
+module imports remain **not supported** — see
+[`docs/supported-subset.md`](docs/supported-subset.md) and
+[`docs/quint-coverage.md`](docs/quint-coverage.md). npm and pub.dev packages
+are prepared but **not published**; publication requires explicit developer
+approval ([`docs/release.md`](docs/release.md)).
 
 ## License
 

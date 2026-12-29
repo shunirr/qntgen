@@ -1,9 +1,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // mainFile: specs/mbt_replay_protocol.qnt
 // quintVersion: 0.35.1
-// irVersion: 0.1
+// irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: 40d25beb808a0a53852aa4e04c14ea9185a147033b6ae9503090b4b741dfd2d5
+// fingerprint: 3af40f0f0f842590fd84e4d0ab0c327e0a245ab911867f562260e0059060e477
 import 'package:qntgen_formal_specs/generated/mbt_replay_protocol.g.dart';
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 

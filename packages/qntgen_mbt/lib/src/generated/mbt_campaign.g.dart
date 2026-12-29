@@ -1,9 +1,9 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // mainFile: specs/mbt_campaign.qnt
 // quintVersion: 0.35.1
-// irVersion: 0.1
+// irVersion: 0.2
 // generatorVersion: 0.1.0
-// fingerprint: a3ff4b750da4249aa0b3931ced4c5ed4f20d81ddc695899cf9f25a688f541bfa
+// fingerprint: 998c7d6bf21e067f15d54d4af39b88a2bfe9f7bb4df5e928ac9748a6f25ef0a4
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {

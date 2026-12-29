@@ -254,11 +254,11 @@ void _validateDocument(IrObject root) {
       'actions',
     },
   );
-  if (_string(root['irVersion'], r'$.irVersion') != '0.1') {
+  if (_string(root['irVersion'], r'$.irVersion') != '0.2') {
     _fail(
       'unsupported_ir_version',
       r'$.irVersion',
-      'Expected exact IR version "0.1".',
+      'Expected exact IR version "0.2".',
     );
   }
   _nonEmpty(root['module'], r'$.module');
@@ -641,6 +641,8 @@ class _ValidationContext {
         expectedKeys.addAll({'record', 'name'});
       case 'variant':
         expectedKeys.addAll({'tag', 'payload'});
+      case 'matchVariant':
+        expectedKeys.addAll({'scrutinee', 'cases'});
       default:
         _fail(
           'unknown_expression_kind',
@@ -961,6 +963,122 @@ class _ValidationContext {
           _object(selected.first['payload'], '$path.variant.payload'),
           '$path.payload.type',
         );
+      case 'matchVariant':
+        final scrutinee = checkExpression(
+          expression['scrutinee'],
+          '$path.scrutinee',
+          stateAllowed: stateAllowed,
+          params: params,
+          locals: locals,
+          dependencies: dependencies,
+        );
+        if (scrutinee['kind'] != 'typeRef')
+          _fail(
+            'match_scrutinee_type',
+            '$path.scrutinee.type',
+            'matchVariant requires a named variant scrutinee.',
+          );
+        final variantId = _string(scrutinee['id'], '$path.scrutinee.type.id');
+        final variant = types[variantId];
+        if (variant == null || variant['kind'] != 'variant')
+          _fail(
+            'match_scrutinee_type',
+            '$path.scrutinee.type',
+            'matchVariant requires a variant scrutinee.',
+          );
+        final declaredCases = _objectList(
+          variant['cases'],
+          '$path.variant.cases',
+        );
+        final payloadByTag = <String, IrObject>{
+          for (final item in declaredCases)
+            _string(item['tag'], '$path.variant.case.tag'): _object(
+              item['payload'],
+              '$path.variant.case.payload',
+            ),
+        };
+        final rawCases = _list(expression['cases'], '$path.cases');
+        if (rawCases.isEmpty)
+          _fail(
+            'empty_match',
+            '$path.cases',
+            'matchVariant must declare at least one case.',
+          );
+        final seenTags = <String>{};
+        var hasWildcard = false;
+        for (var i = 0; i < rawCases.length; i++) {
+          final casePath = '$path.cases[$i]';
+          final matchCase = _object(rawCases[i], casePath);
+          _shape(
+            matchCase,
+            casePath,
+            const {'tag', 'binding', 'body'},
+            const {'tag', 'body'},
+          );
+          final tag = _nonEmpty(matchCase['tag'], '$casePath.tag');
+          String? binding;
+          if (matchCase.containsKey('binding')) {
+            binding = _nonEmpty(matchCase['binding'], '$casePath.binding');
+          }
+          if (tag == '_') {
+            if (hasWildcard)
+              _fail(
+                'duplicate_match_case',
+                '$casePath.tag',
+                'Duplicate wildcard matchVariant case.',
+              );
+            hasWildcard = true;
+            if (binding != null)
+              _fail(
+                'invalid_match_binding',
+                '$casePath.binding',
+                'Wildcard matchVariant case cannot bind a payload.',
+              );
+          } else {
+            if (!payloadByTag.containsKey(tag))
+              _fail(
+                'unknown_variant_tag',
+                '$casePath.tag',
+                'Unknown matchVariant tag "$tag".',
+              );
+            if (!seenTags.add(tag))
+              _fail(
+                'duplicate_match_case',
+                '$casePath.tag',
+                'Duplicate matchVariant case "$tag".',
+              );
+            if (binding == null)
+              _fail(
+                'invalid_match_binding',
+                '$casePath.binding',
+                'matchVariant case "$tag" must declare a payload binding.',
+              );
+          }
+          final caseLocals = Map<String, IrObject>.of(locals);
+          if (tag != '_' && binding != null) {
+            caseLocals[binding] = payloadByTag[tag]!;
+          }
+          final body = checkExpression(
+            matchCase['body'],
+            '$casePath.body',
+            stateAllowed: stateAllowed,
+            params: params,
+            locals: caseLocals,
+            dependencies: dependencies,
+          );
+          expectType(body, annotated, '$casePath.body.type');
+        }
+        if (!hasWildcard) {
+          final missing =
+              payloadByTag.keys.where((tag) => !seenTags.contains(tag)).toList()
+                ..sort();
+          if (missing.isNotEmpty)
+            _fail(
+              'incomplete_match',
+              '$path.cases',
+              'matchVariant is missing case(s): ${missing.join(', ')}.',
+            );
+        }
     }
     return annotated;
   }
@@ -979,6 +1097,9 @@ class _ValidationContext {
       'add',
       'sub',
       'mul',
+      'div',
+      'mod',
+      'pow',
       'eq',
       'neq',
       'lt',
@@ -1008,10 +1129,22 @@ class _ValidationContext {
       locals: locals,
       dependencies: dependencies,
     );
-    if (const {'add', 'sub', 'mul', 'lt', 'lte', 'gt', 'gte'}.contains(op)) {
+    if (const {
+      'add',
+      'sub',
+      'mul',
+      'div',
+      'mod',
+      'pow',
+      'lt',
+      'lte',
+      'gt',
+      'gte',
+    }.contains(op)) {
       expectType(left, const {'kind': 'int'}, '$path.left.type');
       expectType(right, const {'kind': 'int'}, '$path.right.type');
-      final result = const {'add', 'sub', 'mul'}.contains(op)
+      final result =
+          const {'add', 'sub', 'mul', 'div', 'mod', 'pow'}.contains(op)
           ? const {'kind': 'int'}
           : const {'kind': 'bool'};
       expectType(annotated, result, '$path.type');

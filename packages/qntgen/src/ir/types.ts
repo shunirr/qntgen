@@ -1,4 +1,4 @@
-export const IR_VERSION = "0.1" as const;
+export const IR_VERSION = "0.2" as const;
 export const GENERATOR_VERSION = "0.1.0" as const;
 
 export type IrType =
@@ -55,6 +55,9 @@ export type IrExpression =
         | "add"
         | "sub"
         | "mul"
+        | "div"
+        | "mod"
+        | "pow"
         | "eq"
         | "neq"
         | "lt"
@@ -104,7 +107,19 @@ export type IrExpression =
       type: IrType;
       tag: string;
       payload: IrExpression;
+    }
+  | {
+      kind: "matchVariant";
+      type: IrType;
+      scrutinee: IrExpression;
+      cases: IrMatchCase[];
     };
+
+export interface IrMatchCase {
+  tag: string;
+  binding?: string;
+  body: IrExpression;
+}
 
 export type IrDefinition =
   | {

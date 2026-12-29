@@ -13,7 +13,7 @@ export interface FingerprintInput {
 }
 
 /**
- * Compute the Portable Model IR 0.1 reproducible provenance fingerprint.
+ * Compute the Portable Model IR 0.2 reproducible provenance fingerprint.
  * Each component is prefixed by its unpadded decimal UTF-8 byte length and ':'.
  */
 export function computeFingerprint(input: FingerprintInput): string {

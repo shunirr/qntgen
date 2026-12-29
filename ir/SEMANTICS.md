@@ -1,4 +1,4 @@
-# Portable Model IR 0.1
+# Portable Model IR 0.2
 
 The unit of execution is a module. Validate the entire document against
 `schema.json` and the static rules below before constructing an initial state
@@ -42,18 +42,18 @@ restricted to the scopes above. Evaluation is deterministic.
 | defRef | Evaluate the referenced val in an empty environment. |
 | call | Evaluate arguments left to right, check arity and positional types against the referenced def, then evaluate its body with those parameter bindings and fresh local scope. |
 | unary | neg computes mathematical integer negation. not complements a boolean. |
-| binary | add, sub and mul use mathematical integer arithmetic. lt, lte, gt and gte order integers and return bool. eq and neq compare two values of the same type and return bool. |
+| binary | add, sub, mul, div, mod and pow use mathematical integer arithmetic. div truncates toward zero; mod has the sign of the dividend (`a - div(a, b) * b`). Division and modulus by zero are errors. pow requires a non-negative exponent; `0^0` is an error and any other base with exponent zero is `1`. lt, lte, gt and gte order integers and return bool. eq and neq compare two values of the same type and return bool. |
 | binary boolean operators | Both operands have type bool. Evaluate the left operand first. For and, false returns false immediately. For or, true returns true immediately. For implies, false returns true immediately. Otherwise evaluate and return the right operand. iff evaluates both and returns whether they agree. |
 | if | Evaluate the boolean condition, then evaluate only the selected arm. Both arms have the same type, which is the result type. |
 | let | Evaluate value once, bind its value and type to id, and evaluate body in the extended lexical scope. The result has the body's type. |
 | record | Evaluate each named field value and construct a record of the annotated record type. |
 | field | Evaluate record and select its declared field by name. The result has the field's type. |
 | variant | Construct the annotated variant type using tag and the evaluated payload. |
+| matchVariant | Evaluate the scrutinee, which has a named variant type, once. Select the case whose tag matches the scrutinee tag, or the trailing wildcard case `_`. Bind the payload to the case's optional binding ID, then evaluate only the selected case body. Cases must cover every declared tag unless a wildcard case is present; duplicate tags and duplicate wildcards are invalid. A wildcard case has no binding. |
 
 Equality is structural within a type. Integers and booleans compare by value,
 unit always equals unit, records compare every named field recursively independent
 of field order, and variants compare the tag and recursively the payload.
-Variant matching (`matchVariant`) is deferred beyond 0.1.
 
 ## Initial state and reduction
 
