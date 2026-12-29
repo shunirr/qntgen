@@ -6,7 +6,7 @@ enum QntgenPluginRunner {
     do {
       try run(arguments: Array(CommandLine.arguments.dropFirst()))
     } catch {
-      fputs("qntgen SwiftPM plugin: \(error)\n", stderr)
+      FileHandle.standardError.write(Data("qntgen SwiftPM plugin: \(error)\n".utf8))
       exit(1)
     }
   }
