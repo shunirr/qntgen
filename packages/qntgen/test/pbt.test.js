@@ -1601,35 +1601,19 @@ test("PBT: random valid Quint state machines match official Quint oracle and gen
     const analyze = runDartAnalyze(packageDir);
     assertRunSucceeded(analyze, "dart analyze (PBT generated package)");
 
-    // The generated tests read QUINT_MBT_TRACE_DIR from the process environment,
-    // so each spec is executed against its own official trace directory.
-    const results = new Array(specs.length);
-    let nextSpec = 0;
-    const worker = async () => {
-      while (true) {
-        const current = nextSpec;
-        nextSpec += 1;
-        if (current >= specs.length) return;
-        const spec = specs[current];
-        results[current] = await runDartTestAsync(packageDir, {
-          testPath: path.relative(packageDir, spec.testPath),
-          traceDir: spec.traceDir,
-        });
-      }
-    };
-    const concurrency = Math.min(4, specs.length);
-    await Promise.all(Array.from({ length: concurrency }, () => worker()));
-    const failures = [];
-    for (let i = 0; i < specs.length; i += 1) {
-      const spec = specs[i];
-      const testResult = results[i];
-      if (testResult.status !== 0) {
-        failures.push(
-          `${spec.module} (seed=${spec.seed}) failed:\n${testResult.stdout}\n${testResult.stderr}`,
-        );
-      }
-    }
-    assert.equal(failures.length, 0, failures.join("\n\n"));
+    // Run every generated suite in one bounded test process pool.
+    const traceEnv = Object.fromEntries(
+      specs.map((spec) => [`QUINT_MBT_TRACE_DIR_${spec.module.toUpperCase()}`, spec.traceDir]),
+    );
+    const testResult = await runDartTestAsync(packageDir, {
+      testPaths: specs.map((spec) => path.relative(packageDir, spec.testPath)),
+      env: traceEnv,
+    });
+    assert.equal(
+      testResult.status,
+      0,
+      `Generated MBT suites failed:\n${testResult.stdout}\n${testResult.stderr}`,
+    );
   } finally {
     cleanupTempDir(temp);
   }

@@ -14,6 +14,10 @@ else
   }
 fi
 
+run_dart_test() {
+  node "$REPO_ROOT/scripts/dart_test_runner.mjs" "$@"
+}
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -30,7 +34,7 @@ echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted Mbt
   run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
-  run_dart test
+  run_dart_test
 )
 
 echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
@@ -39,35 +43,21 @@ echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
   run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
-  run_dart test
+  run_dart_test
 )
 
 echo "==> 4. Formal specs & self-hosting verification"
-for inv in \
-  mismatchesNonnegative \
-  countersNonnegative \
-  passedImpliesNoMismatches \
-  failedImpliesMismatch \
-  rejectedImpliesMismatch \
-  protocolErrorImpliesMismatch \
-  passedOnlyAfterAllTraces; do
-  pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol \
-    --invariant="$inv" --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
-done
+pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol \
+  --invariants mismatchesNonnegative countersNonnegative passedImpliesNoMismatches \
+    failedImpliesMismatch rejectedImpliesMismatch protocolErrorImpliesMismatch \
+    passedOnlyAfterAllTraces \
+  --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
 
-for inv in \
-  countersNonnegative \
-  completedWithinTotal \
-  mismatchesWithinCompleted \
-  inTraceImpliesRunning \
-  idleIsZero \
-  runningHasTraces \
-  passedImpliesClean \
-  failedOnlyAfterAllTraces \
-  terminalNotInTrace; do
-  pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign \
-    --invariant="$inv" --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
-done
+pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign \
+  --invariants countersNonnegative completedWithinTotal mismatchesWithinCompleted \
+    inTraceImpliesRunning idleIsZero runningHasTraces passedImpliesClean \
+    failedOnlyAfterAllTraces terminalNotInTrace \
+  --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
 
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --out "$TMP_DIR/mbt_replay_protocol.ir.json"
 (
@@ -91,7 +81,7 @@ pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay
   run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
-  QUINT_MBT_TRACE_DIR="$TRACE_DIR_SPEC" run_dart test
+  QUINT_MBT_TRACE_DIR="$TRACE_DIR_SPEC" run_dart_test
 )
 
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_campaign.qnt" --main mbt_campaign --out "$TMP_DIR/mbt_campaign.ir.json"
@@ -110,7 +100,8 @@ pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign --mb
   --out-itf="$TRACE_DIR_CAMPAIGN/mbt_campaign_{seq}.itf.json"
 (
   cd "$REPO_ROOT/packages/qntgen_mbt"
-  QUINT_MBT_CAMPAIGN_TRACE_DIR="$TRACE_DIR_CAMPAIGN" run_dart test test/selfhost_campaign_test.dart
+  QUINT_MBT_CAMPAIGN_TRACE_DIR="$TRACE_DIR_CAMPAIGN" \
+    run_dart_test --file test/selfhost_campaign_test.dart
 )
 
 EXAMPLES=(
@@ -181,7 +172,7 @@ for ex in "${EXAMPLES[@]}"; do
     run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
-    QUINT_MBT_TRACE_DIR="$TRACE_DIR" run_dart test
+    QUINT_MBT_TRACE_DIR="$TRACE_DIR" run_dart_test
   )
 done
 
@@ -192,7 +183,7 @@ if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
     run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
-    run_dart test
+    run_dart_test
   )
 fi
 
@@ -203,7 +194,7 @@ if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
     run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
-    run_dart test
+    run_dart_test
   )
 fi
 

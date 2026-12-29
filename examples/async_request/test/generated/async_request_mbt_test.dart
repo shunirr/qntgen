@@ -13,10 +13,12 @@ import './async_request.mbt.g.dart';
 
 void main() {
   test('async_request MBT conformance', () {
-    final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
+    final traceDirectory =
+        Platform.environment['QUINT_MBT_TRACE_DIR_ASYNC_REQUEST'] ??
+        Platform.environment['QUINT_MBT_TRACE_DIR'];
     if (traceDirectory == null || traceDirectory.trim().isEmpty) {
       throw StateError(
-        'QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.',
+        'QUINT_MBT_TRACE_DIR_ASYNC_REQUEST or QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.',
       );
     }
     final allowUncovered =

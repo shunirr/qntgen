@@ -16,7 +16,7 @@ words deterministically, and emits formatted Dart code:
 - Optional MBT harness (`--test-out`): `<module>.mbt.g.dart`
   (`<Module>ReplayDriver` for `package:qntgen_mbt/qntgen_mbt.dart`) and
   `<module>_mbt_test.dart` (`package:test` entrypoint reading
-  `QUINT_MBT_TRACE_DIR`).
+  `QUINT_MBT_TRACE_DIR_<MODULE>`, with `QUINT_MBT_TRACE_DIR` as a fallback).
 
 ## Usage
 

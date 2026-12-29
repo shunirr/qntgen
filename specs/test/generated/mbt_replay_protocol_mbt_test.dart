@@ -13,10 +13,12 @@ import './mbt_replay_protocol.mbt.g.dart';
 
 void main() {
   test('mbt_replay_protocol MBT conformance', () {
-    final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
+    final traceDirectory =
+        Platform.environment['QUINT_MBT_TRACE_DIR_MBT_REPLAY_PROTOCOL'] ??
+        Platform.environment['QUINT_MBT_TRACE_DIR'];
     if (traceDirectory == null || traceDirectory.trim().isEmpty) {
       throw StateError(
-        'QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.',
+        'QUINT_MBT_TRACE_DIR_MBT_REPLAY_PROTOCOL or QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.',
       );
     }
     final allowUncovered =

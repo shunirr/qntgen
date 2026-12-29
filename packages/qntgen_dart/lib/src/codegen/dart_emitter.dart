@@ -633,6 +633,8 @@ class DartEmitter {
   }
 
   String _mbtTest(IrObject ir, DartNames names, bool allowUncovered) {
+    final traceEnvName =
+        'QUINT_MBT_TRACE_DIR_${names.moduleSnake.toUpperCase()}';
     final actionNames = _objects(ir['actions'])
         .map(
           (action) =>
@@ -648,9 +650,10 @@ import './${names.moduleSnake}.mbt.g.dart';
 
 void main() {
   test('${_escapeDart(_text(ir['module']))} MBT conformance', () {
-    final traceDirectory = Platform.environment['QUINT_MBT_TRACE_DIR'];
+    final traceDirectory =
+        Platform.environment['$traceEnvName'] ?? Platform.environment['QUINT_MBT_TRACE_DIR'];
     if (traceDirectory == null || traceDirectory.trim().isEmpty) {
-      throw StateError('QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.');
+      throw StateError('$traceEnvName or QUINT_MBT_TRACE_DIR must name a directory containing official Quint MBT traces.');
     }
     final allowUncovered = ${allowUncovered ? 'true' : 'false'} ||
         Platform.environment['QUINT_MBT_ALLOW_UNCOVERED'] == 'true';

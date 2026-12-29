@@ -115,7 +115,7 @@ Generated files (module name in snake_case):
 | --- | --- |
 | `<module>.g.dart` | Production code: immutable `<Module>State`, sealed `<Module>Event` (one typed class per action), sealed `<Module>Transition` (`Applied`/`Rejected`), pure `<Module>Machine` with `initial()` and `reduce(state, event)`, structural equality throughout. |
 | `<module>.mbt.g.dart` | Generated `<Module>ReplayDriver` adapting the machine to the `qntgen_mbt` runtime. |
-| `<module>_mbt_test.dart` | `package:test` entrypoint that replays the trace directory named by `QUINT_MBT_TRACE_DIR`. |
+| `<module>_mbt_test.dart` | `package:test` entrypoint that reads `QUINT_MBT_TRACE_DIR_<MODULE>` (for example, `QUINT_MBT_TRACE_DIR_COUNTER`) or falls back to `QUINT_MBT_TRACE_DIR`. |
 
 Generated code carries a `// GENERATED CODE - DO NOT MODIFY BY HAND.` header
 with the generator version and IR fingerprint — regenerate instead of editing.
@@ -152,8 +152,9 @@ Notes:
 
 ## Step 5 — Replay traces against the generated implementation
 
-The generated test lives in the `--test-out` directory and reads the trace
-directory from the environment:
+The generated test lives in the `--test-out` directory and reads its
+module-specific trace directory from the environment. `QUINT_MBT_TRACE_DIR`
+remains the fallback for a single generated test:
 
 ```sh
 QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
@@ -224,7 +225,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 | `E_SCHEMA_INVALID` / `E_INVALID_IR_VERSION` | An IR document does not match the 0.1 contract; regenerate it with `qntgen compile` instead of hand-editing. |
 | `{"error": "ir_validation"}` (Dart, exit 2) | The Dart generator re-validated the IR and found a violation; inspect `code`, `path`, and `message` in the JSON. |
 | `{"error": "identifier_collision"}` (Dart, exit 2) | Two distinct Quint names map to the same Dart identifier; rename one of them in the spec. |
-| `QUINT_MBT_TRACE_DIR must name a directory…` | The generated test found no trace directory; export `QUINT_MBT_TRACE_DIR=/path/to/traces`. |
+| `QUINT_MBT_TRACE_DIR_<MODULE> or QUINT_MBT_TRACE_DIR must name a directory…` | The generated test found no trace directory; export the module-specific variable (for example, `QUINT_MBT_TRACE_DIR_COUNTER=/path/to/traces`) or the shared `QUINT_MBT_TRACE_DIR`. |
 | `MbtProtocolException` / `ItfDecodeException` | The trace, metadata, or a value did not match the declared model (unknown action, missing/`None` nondet pick, unsupported ITF encoding, unknown `mbt::*` key). Regenerate both IR and traces with the pinned Quint version. |
 | `MbtFailureException` | Coverage or replay failure; the formatted report names model, trace, step, action, inputs, field, expected, actual, and seed. |
 

@@ -144,6 +144,10 @@ void main() {
           first['${fixture}_mbt_test.dart'],
           contains('QUINT_MBT_TRACE_DIR'),
         );
+        expect(
+          first['${fixture}_mbt_test.dart'],
+          contains('QUINT_MBT_TRACE_DIR_${fixture.toUpperCase()}'),
+        );
       });
     }
 

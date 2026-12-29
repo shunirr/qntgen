@@ -40,11 +40,27 @@ function runChecked(bin, args, cwd) {
   }
 }
 
+function dartTestCommand(tmpRoot, pkg, testFiles, testArgs = []) {
+  const runner = path.join(tmpRoot, "scripts", "dart_test_runner.mjs");
+  const runnerArgs = testFiles.flatMap((file) => ["--file", file]);
+  if (testArgs.length > 0) runnerArgs.push("--", ...testArgs);
+  return [
+    process.execPath,
+    [runner, ...runnerArgs],
+    path.join(tmpRoot, "packages", pkg),
+  ];
+}
+
 function setupTempWorkspace() {
   const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "qntgen-src-mut-"));
 
   // Copy minimal workspace needed by qntgen, qntgen_dart, qntgen_mbt.
   mkdirSync(path.join(tmpRoot, "packages"), { recursive: true });
+  mkdirSync(path.join(tmpRoot, "scripts"), { recursive: true });
+  cpSync(
+    path.join(repoRoot, "scripts", "dart_test_runner.mjs"),
+    path.join(tmpRoot, "scripts", "dart_test_runner.mjs"),
+  );
   cpSync(path.join(repoRoot, "ir"), path.join(tmpRoot, "ir"), { recursive: true });
   cpSync(path.join(repoRoot, "tests", "fixtures"), path.join(tmpRoot, "tests", "fixtures"), {
     recursive: true,
@@ -184,11 +200,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/ir/ir_loader.dart",
     target: "      if (result.containsKey(key)) {",
     replacement: "      if (false && result.containsKey(key)) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/codegen_test.dart"], [
+        "--name",
+        "loads counter and rejects unsupported versions and fields",
+      ]),
   },
   {
     id: "dart-codegen-ir-version",
@@ -196,11 +212,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/ir/ir_loader.dart",
     target: "  if (_string(root['irVersion'], r'$.irVersion') != '0.1') {",
     replacement: "  if (_string(root['irVersion'], r'$.irVersion') == '9.9') {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/codegen_test.dart"], [
+        "--name",
+        "loads counter and rejects unsupported versions and fields",
+      ]),
   },
   {
     id: "dart-codegen-implies",
@@ -208,11 +224,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
     target: "          case 'implies':\n            return '(!(\$left) || (\$right))';",
     replacement: "          case 'implies':\n            return '((\$left) || (\$right))';",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/regression_and_pbt_test.dart"], [
+        "--name",
+        "implies and iff truth table over compound operands evaluates correctly",
+      ]),
   },
   {
     id: "dart-codegen-iff",
@@ -220,11 +236,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
     target: "          case 'iff':\n            return '((\$left) == (\$right))';",
     replacement: "          case 'iff':\n            return '((\$left) != (\$right))';",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/regression_and_pbt_test.dart"], [
+        "--name",
+        "implies and iff truth table over compound operands evaluates correctly",
+      ]),
   },
   {
     id: "dart-codegen-equality-other",
@@ -232,11 +248,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
     target: "          return 'other.$field == $receiver';",
     replacement: "          return 'other.$field == $field';",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/regression_and_pbt_test.dart"], [
+        "--name",
+        "state and record fields named other compare structurally",
+      ]),
   },
   {
     id: "dart-codegen-top-collision",
@@ -244,11 +260,11 @@ const mutants = [
     file: "packages/qntgen_dart/lib/src/codegen/identifiers.dart",
     target: "  String _claim(String candidate, String scope, String original) {\n    final existing = _topLevel[candidate];\n    if (existing != null) {",
     replacement: "  String _claim(String candidate, String scope, String original) {\n    final existing = _topLevel[candidate];\n    if (false && existing != null) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/codegen_test.dart"], [
+        "--name",
+        "rejects incomplete updates and identifier collisions",
+      ]),
   },
 
   // --- packages/qntgen_mbt (Dart MBT runtime) ---
@@ -258,11 +274,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/itf_value.dart",
     target: "    if (other.fields.length != fields.length) return false;",
     replacement: "    // mutated: skipped record length check",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/itf_value_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/itf_value_test.dart"]),
   },
   {
     id: "dart-mbt-raw-json-num",
@@ -270,11 +283,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/itf_value.dart",
     target: "  if (json is num) {",
     replacement: "  if (json is num) return ItfInt(BigInt.from(json.toInt()));\n  if (json is num) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/itf_value_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/itf_value_test.dart"]),
   },
   {
     id: "dart-codegen-variant-param-decode",
@@ -283,11 +293,11 @@ const mutants = [
     target: "cases.write(\"        '\${_escapeDart(tag)}' => \$decoded,\\n\");",
     replacement:
       "cases.write(\"        '\${_escapeDart(tag)}' => throw qnt_mbt.MbtProtocolException('mutated'),\\n\");",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/regression_and_pbt_test.dart", "--name", "variant action parameter"],
-      path.join(tmpRoot, "packages", "qntgen_dart"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_dart", ["test/regression_and_pbt_test.dart"], [
+        "--name",
+        "E2E variant action parameter decodes through Quint MBT",
+      ]),
   },
   {
     id: "dart-mbt-dup-json-keys",
@@ -295,11 +305,11 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/itf_decoder.dart",
     target: "      if (!keys.add(key)) {",
     replacement: "      if (false && !keys.add(key)) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/itf_decoder_test.dart", "test/regression_and_pbt_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", [
+        "test/itf_decoder_test.dart",
+        "test/regression_and_pbt_test.dart",
+      ]),
   },
   {
     id: "dart-mbt-init-action",
@@ -307,11 +317,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/itf_decoder.dart",
     target: "  if (states.first.actionTaken != 'init') {",
     replacement: "  if (false && states.first.actionTaken != 'init') {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/itf_decoder_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/itf_decoder_test.dart"]),
   },
   {
     id: "dart-mbt-missing-snapshot-key",
@@ -319,11 +326,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
     target: "  if (missingInSnapshot.isNotEmpty) {",
     replacement: "  if (false && missingInSnapshot.isNotEmpty) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/mbt_runner_test.dart"]),
   },
   {
     id: "dart-mbt-rejected-is-ok",
@@ -331,11 +335,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
     target: "              case ReplayRejected<S>():\n                mismatches.add(",
     replacement: "              case ReplayRejected<S>():\n                if (false) mismatches.add(",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/mbt_runner_test.dart"]),
   },
   {
     id: "dart-mbt-coverage-check",
@@ -343,11 +344,8 @@ const mutants = [
     file: "packages/qntgen_mbt/lib/src/mbt_runner.dart",
     target: "    if (requireCoverage && expectedActions != null) {",
     replacement: "    if (false && requireCoverage && expectedActions != null) {",
-    testCmd: (tmpRoot) => [
-      dartCmd.bin,
-      [...dartCmd.prefix, "test", "test/mbt_runner_test.dart"],
-      path.join(tmpRoot, "packages", "qntgen_mbt"),
-    ],
+    testCmd: (tmpRoot) =>
+      dartTestCommand(tmpRoot, "qntgen_mbt", ["test/mbt_runner_test.dart"]),
   },
 ];
 

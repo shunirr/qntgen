@@ -271,7 +271,7 @@ export function runDartAnalyze(packageDir) {
 }
 
 export function runDartTest(packageDir, { testPath, traceDir, env = {} } = {}) {
-  const args = ["test"];
+  const args = ["test", `--concurrency=${process.env.QNTGEN_DART_TEST_CONCURRENCY ?? "4"}`];
   if (testPath) args.push(testPath);
   return runDart(args, {
     cwd: packageDir,
@@ -283,15 +283,18 @@ export function runDartTest(packageDir, { testPath, traceDir, env = {} } = {}) {
   });
 }
 
-export function runDartTestAsync(packageDir, { testPath, traceDir, env = {} } = {}) {
+export function runDartTestAsync(packageDir, { testPath, testPaths, traceDir, env = {} } = {}) {
   const runtime = resolveDartRuntime();
-  const args = [...runtime.prefix, "test"];
-  if (testPath) args.push(testPath);
+  const runner = path.join(repoRoot, "scripts", "dart_test_runner.mjs");
+  const selectedTests = testPaths ?? (testPath ? [testPath] : []);
+  const args = selectedTests.flatMap((file) => ["--file", file]);
   return new Promise((resolve, reject) => {
-    const child = spawn(runtime.command, args, {
+    const child = spawn(process.execPath, [runner, ...args], {
       cwd: packageDir,
       env: {
         ...process.env,
+        QNTGEN_DART_COMMAND: runtime.command,
+        QNTGEN_DART_PREFIX: JSON.stringify(runtime.prefix),
         ...(traceDir ? { QUINT_MBT_TRACE_DIR: traceDir } : {}),
         ...env,
       },

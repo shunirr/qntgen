@@ -44,37 +44,5 @@ jobs:
       - name: Install Node dependencies (frozen lockfile, scripts disabled)
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Verify pinned toolchain
-        run: |
-          node -v | grep -qx "v24\.16\.0"
-          pnpm -v | grep -qx "9\.15\.1"
-          pnpm exec quint --version | grep -qx "0\.35\.1"
-          dart --version | grep -q "Dart SDK version: 3\.11\.5 "
-
-      - name: Verify supply chain lockfiles, hashes, and policies
-        run: node scripts/verify_supply_chain.mjs
-
-      - name: Frontend typecheck (qntgen)
-        run: pnpm --filter qntgen typecheck
-
-      - name: Frontend tests (qntgen)
-        run: pnpm --filter qntgen test
-
-      - name: qntgen_mbt analyze, format check, and tests
-        working-directory: packages/qntgen_mbt
-        run: |
-          dart pub get --enforce-lockfile
-          dart analyze
-          dart format --output=none --set-exit-if-changed .
-          dart test
-
-      - name: qntgen_dart analyze, format check, and tests
-        working-directory: packages/qntgen_dart
-        run: |
-          dart pub get --enforce-lockfile
-          dart analyze
-          dart format --output=none --set-exit-if-changed .
-          dart test
-
-      - name: End-to-end conformance (spec -> IR -> Dart -> traces -> MBT)
+      - name: End-to-end, unit, and mutation tests
         run: bash scripts/e2e.sh
