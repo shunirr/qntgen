@@ -105,6 +105,7 @@ class SwiftNames {
   private readonly topLevel = new Map<string, string>();
 
   constructor(private readonly ir: IrDocument) {
+    this.claimTop("Swift", "Swift standard library");
     this.module = className(ir.module);
     this.moduleSnake = snakeName(ir.module);
     this.namespace = `${this.module}Model`;
@@ -289,7 +290,7 @@ class SwiftEmitter {
 
   emit(): string {
     const out: string[] = [];
-    out.push("public struct QuintUnit: Hashable, Sendable {", "  public init() {}", "}", "");
+    out.push("public struct QuintUnit: Swift.Hashable, Swift.Sendable {", "  public init() {}", "}", "");
     for (const type of this.ir.types) {
       out.push(this.emitType(type), "");
     }
@@ -359,7 +360,7 @@ class SwiftEmitter {
   private emitType(type: IrNamedType): string {
     const name = this.names.types.get(type.id)!;
     if (type.kind === "record") {
-      const lines = [`public struct ${name}: Hashable, Sendable {`];
+      const lines = [`public struct ${name}: Swift.Hashable, Swift.Sendable {`];
       for (const field of type.fields) {
         lines.push(`  public let ${this.recordField(type.id, field.name)}: ${this.names.type(field.type)}`);
       }
@@ -379,7 +380,7 @@ class SwiftEmitter {
           `rhs.${this.recordField(type.id, field.name)}`,
         ),
       );
-      lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
+      lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Swift.Hasher) {");
       for (const field of type.fields) {
         lines.push(`    ${this.hashStatement(field.type, `self.${this.recordField(type.id, field.name)}`)}`);
       }
@@ -393,7 +394,7 @@ class SwiftEmitter {
         : `  case ${caseName}(${this.names.type(variantCase.payload)})`;
     });
     const lines = [
-      `public enum ${name}: Hashable, Sendable {`,
+      `public enum ${name}: Swift.Hashable, Swift.Sendable {`,
       ...cases,
       "",
       `  public static func == (lhs: ${name}, rhs: ${name}) -> Bool {`,
@@ -412,7 +413,7 @@ class SwiftEmitter {
         );
       }
     });
-    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Hasher) {", "    switch self {");
+    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Swift.Hasher) {", "    switch self {");
     type.cases.forEach((variantCase, index) => {
       const caseName = this.variantCase(type.id, variantCase.tag);
       if (variantCase.payload.kind === "unit") {
@@ -432,7 +433,7 @@ class SwiftEmitter {
 
   private hashStatement(type: IrType, expression: string): string {
     return type.kind === "str"
-      ? `hasher.combine(Array(${expression}.utf8))`
+      ? `hasher.combine(Swift.Array(${expression}.utf8))`
       : `hasher.combine(${expression})`;
   }
 
@@ -452,7 +453,7 @@ class SwiftEmitter {
   }
 
   private emitState(): string {
-    const lines = [`public struct ${this.names.state}: Hashable, Sendable {`];
+    const lines = [`public struct ${this.names.state}: Swift.Hashable, Swift.Sendable {`];
     for (const field of this.ir.state) {
       lines.push(`  public let ${this.stateField(field.id)}: ${this.names.type(field.type)}`);
     }
@@ -472,7 +473,7 @@ class SwiftEmitter {
         `rhs.${this.stateField(field.id)}`,
       ),
     );
-    lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
+    lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Swift.Hasher) {");
     for (const field of this.ir.state) {
       lines.push(`    ${this.hashStatement(field.type, `self.${this.stateField(field.id)}`)}`);
     }
@@ -481,7 +482,7 @@ class SwiftEmitter {
   }
 
   private emitEvent(): string {
-    const lines = [`public enum ${this.names.event}: Hashable, Sendable {`];
+    const lines = [`public enum ${this.names.event}: Swift.Hashable, Swift.Sendable {`];
     for (const action of this.ir.actions) {
       const caseName = this.actionName(action.id);
       if (action.parameters.length === 0) {
@@ -507,7 +508,7 @@ class SwiftEmitter {
         `      return ${action.parameters.map((parameter, index) => this.valueEquality(parameter.type, leftBindings[index]!, rightBindings[index]!)).join(" && ")}`,
       );
     }
-    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Hasher) {", "    switch self {");
+    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Swift.Hasher) {", "    switch self {");
     this.ir.actions.forEach((action, index) => {
       const caseName = this.actionName(action.id);
       if (action.parameters.length === 0) {
@@ -529,7 +530,7 @@ class SwiftEmitter {
 
   private emitTransition(): string {
     return [
-      `public enum ${this.names.transition}: Hashable, Sendable {`,
+      `public enum ${this.names.transition}: Swift.Hashable, Swift.Sendable {`,
       `  case applied(${this.names.qualified(this.names.state)})`,
       "  case rejected",
       "}",
@@ -538,7 +539,7 @@ class SwiftEmitter {
 
   private emitMachine(): string {
     const lines = [
-      `public struct ${this.names.machine}: Hashable, Sendable {`,
+      `public struct ${this.names.machine}: Swift.Hashable, Swift.Sendable {`,
       "  public init() {}",
       `  public func initial() -> ${this.names.qualified(this.names.state)} {`,
       `    return ${this.stateValue(this.ir.initial)}`,

@@ -13,11 +13,11 @@ test("Swift file generation is deterministic and includes the pure model and off
   assert.equal(first.testFileName, "counter_mbt_tests.swift");
   assert.match(first.source, /public func reduce/);
   assert.match(first.source, /BigInt/);
-  assert.match(first.source, /public struct CounterState: Hashable, Sendable/);
-  assert.match(first.source, /public enum CounterEvent: Hashable, Sendable/);
-  assert.match(first.source, /public enum CounterTransition: Hashable, Sendable/);
-  assert.match(first.source, /public struct CounterMachine: Hashable, Sendable/);
-  assert.match(first.source, /public func hash\(into hasher: inout Hasher\)/);
+  assert.match(first.source, /public struct CounterState: Swift.Hashable, Swift.Sendable/);
+  assert.match(first.source, /public enum CounterEvent: Swift.Hashable, Swift.Sendable/);
+  assert.match(first.source, /public enum CounterTransition: Swift.Hashable, Swift.Sendable/);
+  assert.match(first.source, /public struct CounterMachine: Swift.Hashable, Swift.Sendable/);
+  assert.match(first.source, /public func hash\(into hasher: inout Swift\.Hasher\)/);
   assert.match(first.test, /@testable import Counter/);
   assert.match(first.test, /OfficialQuintTraces/);
   assert.match(first.test, /mbt::nondetPicks/);
