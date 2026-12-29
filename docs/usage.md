@@ -34,8 +34,9 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.0` release adds Swift support, including the Swift plugin workflow
-below.
+The npm `0.2.0` release added Swift support, including the Swift plugin
+workflow below. An npm `0.2.1` release with Swift plugin and generated-code
+fixes is prepared but not published yet; the workflow below applies to `0.2.1`.
 
 The repository-local workflow below invokes workspace sources directly
 (`node packages/qntgen/dist/cli/index.js` and
@@ -91,7 +92,7 @@ node packages/qntgen/dist/cli/index.js compile \
   "module": "counter",
   "source": {
     "quintVersion": "0.35.1",
-    "generatorVersion": "0.2.0",
+    "generatorVersion": "0.2.1",
     "fingerprint": "<64 lowercase hex chars: SHA-256 of the versioned inputs and source bytes>",
     "mainFile": "examples/counter/specs/counter.qnt"
   },
@@ -252,7 +253,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 
 Version mismatches are the most common root cause: the frontend, generator,
 and traces must all come from the pinned versions (Quint `0.35.1`, IR `0.2`,
-generator `0.2.0`, Dart `3.11.5`). `qntgen --version` prints the
+generator `0.2.1`, Dart `3.11.5`). `qntgen --version` prints the
 generator version.
 
 ## Known MBT limitations
@@ -288,7 +289,8 @@ source. The plugin invokes the qntgen npm CLI during the app and test target
 builds; generated `.swift` files go to SwiftPM's build directory and do not
 need to be committed.
 
-Install Node.js 24, `@shunirr/qntgen@0.2.0`, and its peer dependency
+After the npm `0.2.1` release is published, install Node.js 24,
+`@shunirr/qntgen@0.2.1`, and its peer dependency
 `@informalsystems/quint` 0.35.1 in the app repository. The plugin does not download tools while building. It
 looks for the local npm installation at `node_modules/@shunirr/qntgen` and
 Quint at `node_modules/.bin/quint`.
@@ -317,7 +319,7 @@ plugin to both app and test targets:
 let package = Package(
   name: "MyApp",
   dependencies: [
-    .package(url: "https://github.com/shunirr/qntgen.git", from: "0.2.0"),
+    .package(url: "https://github.com/shunirr/qntgen.git", from: "0.2.1"),
     .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
   ],
   targets: [

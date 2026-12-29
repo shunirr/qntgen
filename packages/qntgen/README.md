@@ -6,8 +6,9 @@ Deterministic Quint to Portable Model IR frontend, Swift backend, and CLI.
 schema-validated Portable Model IR (`0.2`) using the pinned official Quint
 CLI (`@informalsystems/quint@0.35.1`) with lossless `BigInt` JSON parsing.
 
-Version `0.2.0` is published as `@shunirr/qntgen@0.2.0` and adds the Swift
-target and build plugin.
+The npm `0.2.1` release preparation includes Swift plugin and generated-code
+fixes on top of the `0.2.0` Swift target and build plugin. It is not published
+yet; npm currently serves `0.2.0`.
 
 ```sh
 # Install globally (the executable name is `qntgen`)

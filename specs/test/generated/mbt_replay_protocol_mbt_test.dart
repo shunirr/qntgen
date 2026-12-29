@@ -2,8 +2,8 @@
 // mainFile: specs/mbt_replay_protocol.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.0
-// fingerprint: 01258afb7921f0c1eebc5afb03748d1c4f6927b416f86b84a98a0c79b0eafd7c
+// generatorVersion: 0.2.1
+// fingerprint: 18d965627d8ea4814d2314295e8b6ba702a6058e73eaa44bacb7c5cf8268c506
 import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';

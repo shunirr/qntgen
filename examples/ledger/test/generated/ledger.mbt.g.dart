@@ -2,8 +2,8 @@
 // mainFile: examples/ledger/specs/ledger.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.0
-// fingerprint: 53378f835cd73f3fc492430a74094d271ba287328166b8dbe56f8e87d93fc51b
+// generatorVersion: 0.2.1
+// fingerprint: 44905f98d40a40f1c05de882d515956eb9a84fd93bcd74026222aada25df37da
 import 'package:ledger_example/generated/ledger.g.dart';
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 

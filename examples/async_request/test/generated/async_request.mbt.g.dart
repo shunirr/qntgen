@@ -2,8 +2,8 @@
 // mainFile: examples/async_request/specs/async_request.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.0
-// fingerprint: 84b9b602c44cf2263f5312117f82872de6a9aec860ea9096f5fb89f7a4443f4a
+// generatorVersion: 0.2.1
+// fingerprint: 046c62843a2ba176d6ebeb406b9279945a64d683269891124815ceb73c009d19
 import 'package:async_request_example/generated/async_request.g.dart';
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 

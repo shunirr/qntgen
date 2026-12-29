@@ -20,6 +20,11 @@ The v0.2.0 release is npm-only and adds the Swift generator and
 SwiftPM/Xcode build plugin. The pub.dev packages remain at `0.1.0` and are
 not included in that release.
 
+The current preparation is an **npm-only v0.2.1 release** for
+`@shunirr/qntgen`. It includes Swift plugin and generated-code fixes. The npm
+release is not published yet; the registry still serves `0.2.0`. The pub.dev
+packages remain at `0.1.0` and are not included in this release.
+
 ## Repository workflow
 
 `main` is protected. All release preparation and follow-up documentation
@@ -109,9 +114,9 @@ Verified for v0.1.0 and required for subsequent releases:
 
    | Location | Value |
    | --- | --- |
-   | `packages/qntgen/package.json` | `@shunirr/qntgen`, `0.2.0` |
-   | root `package.json` | `0.2.0` workspace version |
-   | `GENERATOR_VERSION` in `packages/qntgen/src/ir/types.ts` | `0.2.0` |
+   | `packages/qntgen/package.json` | `@shunirr/qntgen`, `0.2.1` |
+   | root `package.json` | `0.2.1` workspace version |
+   | `GENERATOR_VERSION` in `packages/qntgen/src/ir/types.ts` | `0.2.1` |
    | `packages/qntgen_dart/pubspec.yaml` | `0.1.0` (unchanged in npm-only release) |
    | `packages/qntgen_mbt/pubspec.yaml` | `0.1.0` (unchanged in npm-only release) |
 
@@ -133,7 +138,7 @@ Verified for v0.1.0 and required for subsequent releases:
    `.github/workflows/security.yml`) runs the same set on the release PR.
 
 3. **Finalize the changelogs.** For this npm-only release, the root
-   `CHANGELOG.md` and `packages/qntgen/CHANGELOG.md` have the `0.2.0` entry.
+   `CHANGELOG.md` and `packages/qntgen/CHANGELOG.md` have the `0.2.1` entry.
    Leave the Dart package versions and changelogs unchanged. Each entry must
    describe only implemented features. Keep registry status clear in
    `README.md`, package READMEs, and `docs/usage.md`; update
@@ -165,7 +170,7 @@ Verified for v0.1.0 and required for subsequent releases:
 6. **Stop for approval, then publish.** After the release PR is merged and the
    maintainer explicitly approves the version/changelog/dry-run artifacts,
    publish from the merged `main` commit (or a clean worktree at that commit).
-   For the npm-only v0.2.0 release, publish only `@shunirr/qntgen`:
+   For the npm-only v0.2.1 release, publish only `@shunirr/qntgen`:
 
    ```sh
    # npm (`@shunirr/qntgen`; executable name `qntgen`; scoped public package)
@@ -188,8 +193,8 @@ Verified for v0.1.0 and required for subsequent releases:
    for example:
 
    ```sh
-   npm view @shunirr/qntgen@0.2.0 version
-   npx -y @shunirr/qntgen@0.2.0 --version
+   npm view @shunirr/qntgen@0.2.1 version
+   npx -y @shunirr/qntgen@0.2.1 --version
    ```
 
    Record the published versions/links in `CHANGELOG.md` if not already present
