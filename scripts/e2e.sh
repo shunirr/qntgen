@@ -20,6 +20,14 @@ run_dart_test() {
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
+SWIFT_ROOT="$TMP_DIR/swift-conformance"
+mkdir -p "$SWIFT_ROOT/Sources" "$SWIFT_ROOT/Tests"
+
+if ! command -v swift >/dev/null 2>&1; then
+  echo "Swift 6.4 or newer is required for Swift target conformance." >&2
+  exit 1
+fi
+swift --version
 
 echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
 node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
@@ -140,6 +148,26 @@ example_invariant() {
   esac
 }
 
+swift_module_name() {
+  case "$1" in
+    counter) echo "Counter" ;;
+    turnstile) echo "Turnstile" ;;
+    swap) echo "Swap" ;;
+    parameterized_counter) echo "ParameterizedCounter" ;;
+    async_request) echo "AsyncRequest" ;;
+    ledger) echo "Ledger" ;;
+    swift_arithmetic) echo "SwiftArithmetic" ;;
+    *) return 1 ;;
+  esac
+}
+
+collect_swift_package() {
+  local package_dir="$1"
+  local module_name="$2"
+  cp -R "$package_dir/Sources/$module_name" "$SWIFT_ROOT/Sources/"
+  cp -R "$package_dir/Tests/${module_name}Tests" "$SWIFT_ROOT/Tests/"
+}
+
 for ex in "${EXAMPLES[@]}"; do
   echo "==> 5. Example E2E: $ex"
   SPEC_REL="examples/$ex/specs/$ex.qnt"
@@ -156,6 +184,16 @@ for ex in "${EXAMPLES[@]}"; do
   node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.1.json"
   node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "$SPEC_REL" --main "$ex" --out "$TMP_DIR/$ex.ir.2.json"
   cmp -s "$TMP_DIR/$ex.ir.1.json" "$TMP_DIR/$ex.ir.2.json"
+
+  # Deterministic Swift package generation and manifest validation.
+  SWIFT_MODULE="$(swift_module_name "$ex")"
+  SWIFT_GEN1="$TMP_DIR/$ex-swift1"
+  SWIFT_GEN2="$TMP_DIR/$ex-swift2"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN1"
+  node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SPEC_REL" --main "$ex" --target swift --out "$SWIFT_GEN2"
+  diff -ru "$SWIFT_GEN1" "$SWIFT_GEN2"
+  swift package dump-package --package-path "$SWIFT_GEN1" >/dev/null
+  collect_swift_package "$SWIFT_GEN1" "$SWIFT_MODULE"
 
   # Deterministic Dart + harness generation & committed artifact diff check
   GEN1="$TMP_DIR/$ex-gen1"
@@ -193,6 +231,62 @@ for ex in "${EXAMPLES[@]}"; do
     QUINT_MBT_TRACE_DIR="$TRACE_DIR" run_dart_test
   )
 done
+
+echo "==> Swift backend: arbitrary-precision arithmetic and MBT conformance"
+SWIFT_ARITHMETIC_SPEC="tests/fixtures/swift/arithmetic.qnt"
+SWIFT_ARITHMETIC_MODULE="$(swift_module_name swift_arithmetic)"
+SWIFT_ARITHMETIC_GEN1="$TMP_DIR/swift-arithmetic1"
+SWIFT_ARITHMETIC_GEN2="$TMP_DIR/swift-arithmetic2"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
+  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN1"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_ARITHMETIC_SPEC" \
+  --main swift_arithmetic --target swift --out "$SWIFT_ARITHMETIC_GEN2"
+diff -ru "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_GEN2"
+swift package dump-package --package-path "$SWIFT_ARITHMETIC_GEN1" >/dev/null
+collect_swift_package "$SWIFT_ARITHMETIC_GEN1" "$SWIFT_ARITHMETIC_MODULE"
+
+SWIFT_ARITHMETIC_TRACES="$TMP_DIR/traces-swift-arithmetic"
+mkdir -p "$SWIFT_ARITHMETIC_TRACES"
+pnpm exec quint run "$SWIFT_ARITHMETIC_SPEC" --main swift_arithmetic --mbt \
+  --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
+  --out-itf="$SWIFT_ARITHMETIC_TRACES/{seq}.itf.json"
+
+cat > "$SWIFT_ROOT/Package.swift" <<'SWIFT_PACKAGE'
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "QntgenSwiftConformance",
+  dependencies: [
+    .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
+  ],
+  targets: [
+    .target(name: "Counter", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "Turnstile", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "Swap", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "ParameterizedCounter", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "AsyncRequest", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "Ledger", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "SwiftArithmetic", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "CounterTests", dependencies: ["Counter", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "TurnstileTests", dependencies: ["Turnstile", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "SwapTests", dependencies: ["Swap", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "ParameterizedCounterTests", dependencies: ["ParameterizedCounter", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "AsyncRequestTests", dependencies: ["AsyncRequest", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "LedgerTests", dependencies: ["Ledger", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "SwiftArithmeticTests", dependencies: ["SwiftArithmetic", .product(name: "BigInt", package: "BigInt")]),
+  ],
+)
+SWIFT_PACKAGE
+
+QUINT_MBT_TRACE_DIR_COUNTER="$TMP_DIR/traces-counter" \
+QUINT_MBT_TRACE_DIR_TURNSTILE="$TMP_DIR/traces-turnstile" \
+QUINT_MBT_TRACE_DIR_SWAP="$TMP_DIR/traces-swap" \
+QUINT_MBT_TRACE_DIR_PARAMETERIZED_COUNTER="$TMP_DIR/traces-parameterized_counter" \
+QUINT_MBT_TRACE_DIR_ASYNC_REQUEST="$TMP_DIR/traces-async_request" \
+QUINT_MBT_TRACE_DIR_LEDGER="$TMP_DIR/traces-ledger" \
+QUINT_MBT_TRACE_DIR_SWIFT_ARITHMETIC="$SWIFT_ARITHMETIC_TRACES" \
+  swift test --package-path "$SWIFT_ROOT" --quiet
 
 if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
   echo "==> 6. Conformance tests"

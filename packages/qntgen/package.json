@@ -4,7 +4,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Deterministic Quint to Portable Model IR frontend and CLI",
+  "description": "Deterministic Quint to Portable Model IR frontend, Swift backend, and CLI",
   "license": "MIT",
   "repository": {
     "type": "git",

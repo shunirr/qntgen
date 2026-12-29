@@ -2,6 +2,13 @@
 
 All notable changes to `qntgen` are documented in this file.
 
+## Unreleased
+
+- Added `qntgen generate --target swift` and the `generateSwiftPackage` API.
+  Generated SwiftPM packages include immutable model types, a pure reducer,
+  `BigInt` 6.0.1 integer operations, and XCTest replay of official Quint ITF
+  traces.
+
 ## 0.1.0 - 2026-12-29
 
 - Initial version.

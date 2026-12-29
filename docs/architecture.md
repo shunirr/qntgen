@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how qntgen v0.1.0 is structured, how data flows
+This document describes how qntgen is structured, how data flows
 between the components, why the oracle is strictly separated from the
 compilation pipeline, and how deterministic provenance is maintained. The full
 design rationale lives in [`DESIGN.md`](DESIGN.md); the normative IR contract
@@ -13,7 +13,7 @@ Two paths start from the same Quint specification and meet only at the MBT
 replay:
 
 - the **generation path**: `.qnt` → official Quint typed JSON → Portable Model
-  IR → generated Dart + harness, and
+  IR → generated Dart or Swift package + MBT test, and
 - the **oracle path**: `.qnt` → official Quint simulator → ITF traces.
 
 ```mermaid
@@ -27,6 +27,9 @@ flowchart TD
         IR --> B["Dart generator (qntgen_dart)<br/>strict IR revalidation + emission"]
         B --> D["Production Dart<br/><module>.g.dart"]
         B --> H["MBT harness<br/><module>.mbt.g.dart + _mbt_test.dart"]
+        IR --> SW["Swift backend (qntgen generate --target swift)<br/>strict IR revalidation + SwiftPM emission"]
+        SW --> SD["Production Swift<br/>immutable types + reducer"]
+        SW --> SH["Generated XCTest<br/>strict ITF decoder + replay"]
     end
 
     subgraph oracle["Oracle path (official Quint only)"]
@@ -39,14 +42,19 @@ flowchart TD
     D --> M
     H --> M
     M --> R["Conformance report<br/>model / trace / step / action / inputs / field / expected / actual / seed"]
+    T --> ST["Swift XCTest replay"]
+    SD --> ST
+    SH --> ST
+    ST --> R
     D --> A["Application code"]
+    SD --> A
 
-    IR -. "future backends" .-> X["TypeScript / Kotlin / Swift …"]
+    IR -. "future backends" .-> X["TypeScript / Kotlin …"]
 ```
 
-The application embeds only the production Dart (`<module>.g.dart`). The
-harness and the MBT runtime exist purely to compare the implementation against
-the oracle.
+The application embeds only the generated production model. Dart and Swift
+MBT tests stay separate from application code and compare the implementation
+against the official Quint oracle.
 
 ## Module boundaries
 
@@ -56,7 +64,7 @@ testable:
 | Module | Boundary | Depends on | Depends on **never** |
 | --- | --- | --- | --- |
 | `ir/` | JSON Schema (Draft-07), semantics, versioning, example documents | — | Any implementation |
-| `packages/qntgen` (`qntgen`) | Official-Quint adapter (child process, argument arrays, lossless JSON parse), subset + semantic validation, IR lowering, fingerprinting, CLI + TS API | `ajv`, `json-bigint`, the pinned Quint CLI binary | The Dart packages, the oracle path |
+| `packages/qntgen` (`qntgen`) | Official-Quint adapter (child process, argument arrays, lossless JSON parse), subset + semantic validation, IR lowering, fingerprinting, CLI + TS API, Swift backend | `ajv`, `json-bigint`, the pinned Quint CLI binary | The Dart packages, the oracle path |
 | `packages/qntgen_dart` | IR loading + revalidation, deterministic identifier resolution (collision detection), Dart emission, MBT harness emission, CLI | `args`, `code_builder`, `dart_style`, `path`, `pub_semver` | Node.js, Quint, the frontend package, `qntgen_mbt` |
 | `packages/qntgen_mbt` | Strict ITF value/trace/metadata decoding, `ReplayDriver` contract, replay engine, coverage enforcement, mismatch reporting | `path` (only) | Code generation, Node.js, Quint, Flutter |
 
@@ -71,9 +79,10 @@ Key boundary rules:
   IR.** The only inputs of the Dart generator are IR JSON documents; the MBT
   runtime is driven entirely by the `ReplayDriver` interface plus ITF traces,
   so hand-written Dart machines can use it without any code generation.
-- **Production output has no runtime dependency.** `<module>.g.dart` uses only
-  the Dart SDK; no Node.js, Quint, model checker, test framework, or Flutter
-  requirement leaks into applications.
+- **Production output has explicit runtime dependencies.** `<module>.g.dart`
+  uses only the Dart SDK; generated Swift imports the pinned `BigInt` package.
+  Neither production target needs Node.js, Quint, Apalache, or test frameworks
+  in the application.
 - **Frontend validation and backend validation are independent.** The
   generator revalidates the IR against the schema and semantic rules instead
   of trusting the frontend, so a malformed or hand-edited IR fails with a
@@ -96,6 +105,9 @@ Expected behavior comes **exclusively** from the official Quint CLI
 - The generated harness mirrors this: it wires the generated machine into the
   generic runtime but contains no business expectations. Test-side logic never
   encodes expected values derived from the lowering pipeline.
+- The generated Swift XCTest independently decodes expected state and action
+  inputs from the official ITF JSON, applies the generated reducer, and compares
+  its resulting state with the trace after each transition.
 - Traces, IR files, and generated code must be produced by the same pinned
   toolchain versions; a Quint version change invalidates recorded traces.
 
@@ -118,8 +130,8 @@ approximated. Determinism is then made *observable* via provenance metadata
   project-relative slash-separated paths, no timestamps, no absolute paths,
   no randomness. Generated files carry a `GENERATED CODE` header with the
   generator version and IR fingerprint.
-- Consequences you can rely on: running `qntgen compile` and
-  `qntgen_dart:generate` twice yields byte-identical artifacts, so CI can
+- Consequences you can rely on: running `qntgen compile`, the Swift target
+  generator, and `qntgen_dart:generate` twice yields byte-identical artifacts, so CI can
   regenerate and diff-check committed IR/generated files, and the fingerprint
   tells you exactly when a committed artifact is stale relative to its spec.
   Provenance supports reproduction and change detection — it is not a proof
@@ -135,10 +147,10 @@ with:
 pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test   # frontend
 (cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
 (cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
-bash scripts/e2e.sh                                                          # full generation + oracle + replay
+bash scripts/e2e.sh                                                          # Dart/Swift generation + oracle + replay + Apalache
 ```
 
-The e2e script runs the complete diagram above — spec → IR → Dart → harness →
+The e2e script runs the complete diagram above — spec → IR → Dart/Swift →
 official traces → replay — for each example, plus Apalache bounded checks
 through 10 steps for the internal protocol specs and examples. It also runs
 mutation negative controls that verify the MBT suite detects semantically

@@ -1,32 +1,32 @@
 # qntgen
 
-**Quint as the Single Source of Truth for deterministic Dart state machines — with independent Model-Based Testing (MBT) conformance against official Quint traces.**
+**Quint as the Single Source of Truth for deterministic Dart and Swift state machines — with independent Model-Based Testing (MBT) conformance against official Quint traces.**
 
 You describe a state machine in an executable [Quint](https://github.com/quint-co/quint) specification: state variables, actions, guards, and simultaneous updates. This toolchain then
 
 1. **checks and lowers** the supported Quint subset into a language-neutral **Portable Model IR** (via the official Quint CLI, never a hand-rolled parser),
-2. **generates** idiomatic Dart production code — immutable state, typed events, a pure `reduce(state, event) -> Applied(nextState) | Rejected` reducer — plus a specification-specific MBT harness, and
-3. **proves conformance** on recorded executions by replaying ITF traces produced by the official Quint CLI (`quint run --mbt --out-itf=...`) against the generated Dart implementation.
+2. **generates** idiomatic Dart code and SwiftPM packages — immutable state, typed events, and a pure `reduce(state, event) -> Applied(nextState) | Rejected` reducer — plus specification-specific MBT tests, and
+3. **checks conformance** on recorded executions by replaying ITF traces produced by the official Quint CLI (`quint run --mbt --out-itf=...`) against the generated implementations.
 
 Protocol Buffers gave you one source of truth for data structures; qntgen gives you one for state and behavior.
 
 ## Core principles
 
-- **Deterministic compilation.** Normal code generation never calls an LLM, an AI API, or heuristic guessing. The same inputs, settings, and pinned toolchain versions always produce byte-identical IR, Dart code, and harnesses. Unsupported, non-executable, or ambiguous Quint constructs fail with structured diagnostics — never `TODO`, `null`, `true`, or empty stubs.
-- **Oracle separation.** Expected behavior for MBT comes strictly from the official Quint CLI (`quint run --mbt --out-itf=...`), never from the Portable IR or the generated Dart code. A wrong transformation is therefore not tested against itself.
-- **Arbitrary-precision integers.** Quint `int` is a mathematical integer. Quint `compile --target=json` integers are parsed losslessly (never through IEEE-754 `number`) and all generated Dart arithmetic uses `BigInt`.
-- **Clean production boundaries.** Generated production Dart code depends on nothing but the Dart SDK: no Node.js, no Quint CLI, no model checker, no test packages, no Flutter.
+- **Deterministic compilation.** Normal code generation never calls an LLM, an AI API, or heuristic guessing. The same inputs, settings, and pinned toolchain versions always produce byte-identical IR and target output. Unsupported, non-executable, or ambiguous Quint constructs fail with structured diagnostics — never `TODO`, `null`, `true`, or empty stubs.
+- **Oracle separation.** Expected behavior for MBT comes strictly from the official Quint CLI (`quint run --mbt --out-itf=...`), never from the Portable IR or generated Dart/Swift code.
+- **Arbitrary-precision integers.** Quint `int` is a mathematical integer. Quint `compile --target=json` integers are parsed losslessly (never through IEEE-754 `number`); generated Dart uses `BigInt`, and Swift uses the pinned `attaswift/BigInt` package.
+- **Clean production boundaries.** Generated Dart code depends only on the Dart SDK. Generated Swift code depends on Swift and `BigInt`; generated MBT tests use Foundation and XCTest.
 
 ## Package layout
 
 | Package | Language / distribution | Location | Responsibility |
 | --- | --- | --- | --- |
-| [`@shunirr/qntgen`](https://www.npmjs.com/package/@shunirr/qntgen) | TypeScript / npm | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
+| [`@shunirr/qntgen`](https://www.npmjs.com/package/@shunirr/qntgen) | TypeScript / npm | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR, and emits SwiftPM packages |
 | Portable Model IR | JSON Schema + specification | [`ir/`](ir) | Language-neutral public contract: `schema.json`, executable semantics (`SEMANTICS.md`), versioning & provenance (`VERSIONING.md`), example IR documents |
 | [`qntgen_dart`](https://pub.dev/packages/qntgen_dart) | Dart / pub.dev | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
 | [`qntgen_mbt`](https://pub.dev/packages/qntgen_mbt) | Dart / pub.dev | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
 
-Supporting directories: [`examples/`](examples) (self-contained Quint + Dart conformance examples such as [`examples/counter`](examples/counter)), [`tests/`](tests) (fixtures, conformance tests, mutation negative controls), [`scripts/`](scripts) (developer scripts including the end-to-end conformance run), and [`docs/`](docs).
+Supporting directories: [`examples/`](examples) (self-contained Quint + Dart/Swift conformance examples such as [`examples/counter`](examples/counter)), [`tests/`](tests) (fixtures, conformance tests, mutation negative controls), [`scripts/`](scripts) (developer scripts including the end-to-end conformance run), and [`docs/`](docs).
 
 ## Pinned toolchain
 
@@ -37,6 +37,7 @@ Supporting directories: [`examples/`](examples) (self-contained Quint + Dart con
 | `@informalsystems/quint` | `0.35.1` (run via `pnpm exec quint`) |
 | Java | `21` (Apalache `0.62.4` bounded checks in the full E2E suite) |
 | Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
+| Swift | `6.4` on the Ubuntu `24.04` CI image; generated packages pin BigInt `6.0.1` |
 
 Use exactly these versions; the toolchain is pinned so that regeneration is reproducible byte for byte.
 
@@ -53,14 +54,17 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
+The published npm `0.1.0` CLI predates the Swift target. The repository build
+below includes it; npm publishing follows the separate release workflow.
+
 In this repository:
 
 ```sh
-# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), and Java 21 for E2E:
+# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), Java 21, and Swift 6.4:
 pnpm install --frozen-lockfile
 
-# One-command end-to-end conformance (counter example: check → IR → Dart →
-# harness → official Quint traces → MBT replay):
+# One-command end-to-end conformance (all examples: IR → Dart/Swift → official
+# Quint traces → MBT replay, plus Apalache and mutation checks):
 bash scripts/e2e.sh
 ```
 
@@ -91,6 +95,11 @@ pnpm exec quint run examples/counter/specs/counter.qnt --main counter --mbt \
 
 # 5) Replay the traces against the generated implementation:
 QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
+
+# Swift target: generate a self-contained SwiftPM model + XCTest MBT replay.
+node packages/qntgen/dist/cli/index.js generate examples/counter/specs/counter.qnt \
+  --main counter --target swift --out build/counter-swift
+QUINT_MBT_TRACE_DIR=build/traces swift test --package-path build/counter-swift
 ```
 
 > Steps 3–5 assume the harness output lives inside a Dart package whose
@@ -130,7 +139,7 @@ pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 | --- | --- |
 | [`docs/quint-coverage.md`](docs/quint-coverage.md) | Scored Quint coverage dashboard, covered constructs/keywords, opcode list, and counting methodology |
 | [`docs/supported-subset.md`](docs/supported-subset.md) | Exactly which Quint constructs are supported, and what is rejected or deferred |
-| [`docs/usage.md`](docs/usage.md) | Step-by-step workflow, CLI reference, troubleshooting, known MBT limitations |
+| [`docs/usage.md`](docs/usage.md) | Step-by-step Dart and Swift workflows, CLI reference, troubleshooting, known MBT limitations |
 | [`docs/architecture.md`](docs/architecture.md) | Architecture diagram, module boundaries, oracle separation, provenance & fingerprinting |
 | [`docs/release.md`](docs/release.md) | Release workflow, release gate, packaging validation, registry publishing, and post-release checks |
 | [`AGENTS.md`](AGENTS.md) | Contributor and coding-agent workflow: worktree → PR → GitHub merge, coverage/IR sync rules, verification commands, release policy |
