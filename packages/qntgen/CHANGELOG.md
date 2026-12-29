@@ -2,6 +2,11 @@
 
 All notable changes to `qntgen` are documented in this file.
 
+## Unreleased
+
+- Fixed the `QntgenPluginRunner` entry point filename so older Xcode build
+  systems that omit `-parse-as-library` compile the SwiftPM plugin.
+
 ## 0.2.1 - 2026-12-29
 
 - Fixed `QntgenBuildPlugin` Xcode project builds by matching

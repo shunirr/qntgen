@@ -43,6 +43,13 @@ if command -v xcode-select >/dev/null 2>&1 && command -v xcrun >/dev/null 2>&1; 
   fi
 fi
 
+echo "==> Swift plugin runner entrypoint check"
+if [ -f "$REPO_ROOT/packages/qntgen_swift_plugin/Sources/QntgenPluginRunner/main.swift" ] &&
+  grep -q '@main' "$REPO_ROOT/packages/qntgen_swift_plugin/Sources/QntgenPluginRunner/main.swift"; then
+  echo "QntgenPluginRunner must not use @main in main.swift (older Xcode builds omit -parse-as-library)." >&2
+  exit 1
+fi
+
 echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
 node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
 
