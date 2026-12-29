@@ -2,8 +2,8 @@
 // mainFile: examples/ledger/specs/ledger.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.1
-// fingerprint: 44905f98d40a40f1c05de882d515956eb9a84fd93bcd74026222aada25df37da
+// generatorVersion: 0.2.2
+// fingerprint: f2babfc4dfd9728fe7e6ff75de3c401d845bf0de2836c167676361d0db3d5209
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 BigInt _qntgenDiv(BigInt left, BigInt right) {

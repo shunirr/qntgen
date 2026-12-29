@@ -2,8 +2,8 @@
 // mainFile: examples/counter/specs/counter.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.1
-// fingerprint: 44d815f126227325e9d84b0cca5c78db474febdc92e266b9ce3f575a80e4e504
+// generatorVersion: 0.2.2
+// fingerprint: e7b878e2f564fcd91a7783ebc6e81dc10b4a88aab8b9b757765e3062227b29d4
 import 'package:counter_example/generated/counter.g.dart';
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 

@@ -2,6 +2,11 @@
 
 All notable changes to `qntgen_mbt` are documented in this file.
 
+## 0.2.2 - 2026-12-30
+
+- Version aligned with `@shunirr/qntgen` 0.2.2; no runtime API or behavior
+  changes from 0.2.1.
+
 ## 0.2.1 - 2026-12-29
 
 - Version aligned with `@shunirr/qntgen` 0.2.1; no runtime API or behavior

@@ -3,8 +3,8 @@
   "module": "constructs",
   "source": {
     "quintVersion": "0.35.1",
-    "generatorVersion": "0.2.1",
-    "fingerprint": "6b4b72fdd114a072ccdd94e96e8c91488d8d87810cabd91f9557137e38afa8e2",
+    "generatorVersion": "0.2.2",
+    "fingerprint": "96c5807ec2a76a9f81bfcc679de7afe008ba4e2dc937abba50869adc1308475c",
     "mainFile": "tests/fixtures/phase0/constructs.qnt"
   },
   "types": [

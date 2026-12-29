@@ -5,7 +5,7 @@ description: >-
   metadata, replays transitions through a user-provided ReplayDriver and
   reports conformance mismatches with full context. Independent of code
   generation, Node.js, Quint and Flutter.
-version: 0.2.1
+version: 0.2.2
 license: MIT
 repository: https://github.com/shunirr/qntgen
 issue_tracker: https://github.com/shunirr/qntgen/issues

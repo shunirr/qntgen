@@ -2,8 +2,8 @@
 // mainFile: specs/mbt_replay_protocol.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.1
-// fingerprint: 18d965627d8ea4814d2314295e8b6ba702a6058e73eaa44bacb7c5cf8268c506
+// generatorVersion: 0.2.2
+// fingerprint: 3c66e43536156e4cf6cb31ee20d9343d50d807f9cdc6a204acc1e2c17990eeee
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
