@@ -10,10 +10,10 @@ independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 ## [0.2.1] - 2026-12-29
 
 Published to npm as
-[`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen). The
-Dart packages [`qntgen_dart@0.2.1`](https://pub.dev/packages/qntgen_dart) and
-[`qntgen_mbt@0.2.1`](https://pub.dev/packages/qntgen_mbt) are version-aligned
-with this release and contain no API changes from `0.1.0`.
+[`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen) and to
+pub.dev as [`qntgen_dart@0.2.1`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.2.1`](https://pub.dev/packages/qntgen_mbt). The Dart packages
+contain no API changes from `0.1.0`.
 
 ### Added
 
