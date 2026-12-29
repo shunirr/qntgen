@@ -24,7 +24,7 @@ pnpm --filter @shunirr/qntgen build   # produces packages/qntgen/dist/
 ```
 
 The registries currently serve npm `@shunirr/qntgen@0.2.1` and pub.dev
-`qntgen_dart@0.1.0` / `qntgen_mbt@0.1.0`:
+`qntgen_dart@0.2.1` / `qntgen_mbt@0.2.1`:
 
 ```sh
 npm install -g @shunirr/qntgen
@@ -36,9 +36,8 @@ dart pub add --dev qntgen_mbt
 
 The npm `0.2.1` release includes the Swift target and build plugin, including
 the Swift plugin workflow below and the Xcode plugin and generated-code fixes.
-A version-aligned pub.dev `0.2.1` release for `qntgen_dart` and `qntgen_mbt` is
-prepared but not published yet; the pub.dev packages currently remain at
-`0.1.0`.
+The pub.dev Dart packages are version-aligned at `0.2.1` with no API changes
+from `0.1.0`.
 
 The repository-local workflow below invokes workspace sources directly
 (`node packages/qntgen/dist/cli/index.js` and
@@ -185,7 +184,7 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 
 For `fvm dart test` to resolve imports, the harness directory must sit inside
 a Dart package whose `pubspec.yaml` depends on `test` and on `qntgen_mbt`
-(`qntgen_mbt: ^0.1.0` from pub.dev, or a path dependency during local
+(`qntgen_mbt: ^0.2.1` from pub.dev, or a path dependency during local
 development) and that can import the generated production code — pass
 `--package-name` in step 3 when `--out` is inside that package's `lib/`.
 `examples/counter` and `scripts/e2e.sh` show a complete, working wiring.
