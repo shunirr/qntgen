@@ -27,7 +27,7 @@ flowchart TD
         IR --> B["Dart generator (qntgen_dart)<br/>strict IR revalidation + emission"]
         B --> D["Production Dart<br/><module>.g.dart"]
         B --> H["MBT harness<br/><module>.mbt.g.dart + _mbt_test.dart"]
-        IR --> SW["Swift backend (qntgen generate --target swift)<br/>strict IR revalidation + app-target source emission"]
+        IR --> SW["Swift build plugin + qntgen CLI<br/>strict IR revalidation + build-output emission"]
         SW --> SD["Production Swift<br/>immutable types + reducer"]
         SW --> SH["Generated XCTest<br/>strict ITF decoder + replay"]
     end

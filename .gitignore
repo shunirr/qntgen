@@ -2,6 +2,7 @@ node_modules/
 .dart_tool/
 .fvm/
 build/
+.build/
 dist/
 _apalache-out/
 *.quint-ir.json

@@ -88,6 +88,7 @@ const swiftKeywords = new Set([
 class SwiftNames {
   readonly module: string;
   readonly moduleSnake: string;
+  readonly namespace: string;
   readonly state: string;
   readonly event: string;
   readonly transition: string;
@@ -105,6 +106,7 @@ class SwiftNames {
   constructor(private readonly ir: IrDocument) {
     this.module = className(ir.module);
     this.moduleSnake = snakeName(ir.module);
+    this.namespace = `${this.module}Model`;
     this.state = `${this.module}State`;
     this.event = `${this.module}Event`;
     this.transition = `${this.module}Transition`;
@@ -179,10 +181,14 @@ class SwiftNames {
       case "str":
         return "String";
       case "unit":
-        return "QuintUnit";
+        return this.qualified("QuintUnit");
       case "typeRef":
-        return this.types.get(type.id)!;
+        return this.qualified(this.types.get(type.id)!);
     }
+  }
+
+  qualified(name: string): string {
+    return `${this.namespace}.${name}`;
   }
 
   private claimTop(candidate: string, original: string): string {
@@ -281,11 +287,7 @@ class SwiftEmitter {
   ) {}
 
   emit(): string {
-    const out: string[] = [
-      this.header(),
-      "import BigInt",
-      "",
-    ];
+    const out: string[] = [];
     out.push("public struct QuintUnit: Equatable {", "  public init() {}", "}", "");
     for (const type of this.ir.types) {
       out.push(this.emitType(type), "");
@@ -297,7 +299,7 @@ class SwiftEmitter {
     if (usesBinaryOp(this.ir, "div")) {
       out.push(
         "",
-        "private func qntgenDiv(_ left: BigInt, _ right: BigInt) -> BigInt {",
+        "private static func qntgenDiv(_ left: BigInt, _ right: BigInt) -> BigInt {",
         '  precondition(right != BigInt(0), "Quint division by zero")',
         "  return left / right",
         "}",
@@ -306,7 +308,7 @@ class SwiftEmitter {
     if (usesBinaryOp(this.ir, "mod")) {
       out.push(
         "",
-        "private func qntgenMod(_ left: BigInt, _ right: BigInt) -> BigInt {",
+        "private static func qntgenMod(_ left: BigInt, _ right: BigInt) -> BigInt {",
         '  precondition(right != BigInt(0), "Quint modulus by zero")',
         "  return left % right",
         "}",
@@ -315,7 +317,7 @@ class SwiftEmitter {
     if (usesBinaryOp(this.ir, "pow")) {
       out.push(
         "",
-        "private func qntgenPow(_ base: BigInt, _ exponent: BigInt) -> BigInt {",
+        "private static func qntgenPow(_ base: BigInt, _ exponent: BigInt) -> BigInt {",
         '  precondition(exponent >= BigInt(0), "Quint exponentiation requires a non-negative exponent")',
         '  precondition(base != BigInt(0) || exponent != BigInt(0), "Quint 0^0 is undefined")',
         "  var result = BigInt(1)",
@@ -333,11 +335,12 @@ class SwiftEmitter {
     }
     out.push(
       "",
-      "private func qntgenStringEquals(_ left: String, _ right: String) -> Bool {",
+      "private static func qntgenStringEquals(_ left: String, _ right: String) -> Bool {",
       "  return left.utf8.elementsEqual(right.utf8)",
       "}",
     );
-    return `${out.join("\n")}\n`;
+    const body = out.join("\n").split("\n").map((line) => line.length === 0 ? "" : `  ${line}`).join("\n");
+    return `${this.header()}\nimport BigInt\n\npublic enum ${this.names.namespace} {\n${body}\n}\n`;
   }
 
   private header(): string {
@@ -411,13 +414,13 @@ class SwiftEmitter {
   private emitDefinition(definition: IrDefinition): string {
     const name = this.names.definitions.get(definition.id)!;
     if (definition.kind === "val") {
-      return `public let ${name}: ${this.names.type(definition.type)} = ${this.expression(definition.value)}`;
+      return `public static let ${name}: ${this.names.type(definition.type)} = ${this.expression(definition.value)}`;
     }
     const parameters = definition.parameters
       .map((parameter) => `_ ${this.definitionParameter(definition.id, parameter.id)}: ${this.names.type(parameter.type)}`)
       .join(", ");
     return [
-      `public func ${name}(${parameters}) -> ${this.names.type(definition.returnType)} {`,
+      `public static func ${name}(${parameters}) -> ${this.names.type(definition.returnType)} {`,
       `  return ${this.expression(definition.body, { definitionId: definition.id })}`,
       "}",
     ].join("\n");
@@ -436,7 +439,7 @@ class SwiftEmitter {
       const name = this.stateField(field.id);
       lines.push(`    self.${name} = ${name}`);
     }
-    lines.push("  }", "", `  public static func == (lhs: ${this.names.state}, rhs: ${this.names.state}) -> Bool {`);
+    lines.push("  }", "", `  public static func == (lhs: ${this.names.qualified(this.names.state)}, rhs: ${this.names.qualified(this.names.state)}) -> Bool {`);
     const comparisons = this.ir.state.map((field) =>
       this.valueEquality(
         field.type,
@@ -482,7 +485,7 @@ class SwiftEmitter {
   private emitTransition(): string {
     return [
       `public enum ${this.names.transition}: Equatable {`,
-      `  case applied(${this.names.state})`,
+      `  case applied(${this.names.qualified(this.names.state)})`,
       "  case rejected",
       "}",
     ].join("\n");
@@ -492,10 +495,10 @@ class SwiftEmitter {
     const lines = [
       `public struct ${this.names.machine} {`,
       "  public init() {}",
-      `  public func initial() -> ${this.names.state} {`,
+      `  public func initial() -> ${this.names.qualified(this.names.state)} {`,
       `    return ${this.stateValue(this.ir.initial)}`,
       "  }",
-      `  public func reduce(_ state: ${this.names.state}, _ event: ${this.names.event}) -> ${this.names.transition} {`,
+      `  public func reduce(_ state: ${this.names.qualified(this.names.state)}, _ event: ${this.names.qualified(this.names.event)}) -> ${this.names.qualified(this.names.transition)} {`,
       "    switch event {",
     ];
     for (const action of this.ir.actions) {
@@ -547,7 +550,7 @@ class SwiftEmitter {
       const value = values.get(field.id)!;
       return `${this.stateField(field.id)}: ${this.expression(value, context)}`;
     });
-    return `${this.names.state}(${args.join(", ")})`;
+    return `${this.names.qualified(this.names.state)}(${args.join(", ")})`;
   }
 
   private expression(expression: IrExpression, context: ExpressionContext = {}): string {
@@ -559,7 +562,7 @@ class SwiftEmitter {
       case "string":
         return swiftString(expression.value);
       case "unit":
-        return "QuintUnit()";
+        return `${this.names.namespace}.QuintUnit()`;
       case "stateRef":
         return `${context.stateRef ?? "state"}.${this.stateField(expression.id)}`;
       case "paramRef":
@@ -570,7 +573,7 @@ class SwiftEmitter {
       case "localRef":
         return context.locals?.get(expression.id) ?? memberName(expression.id);
       case "defRef":
-        return this.names.definitions.get(expression.id)!;
+        return `${this.names.namespace}.${this.names.definitions.get(expression.id)!}`;
       case "unary": {
         const operand = this.expression(expression.operand, context);
         return expression.op === "neg" ? `-(${operand})` : `!(${operand})`;
@@ -582,9 +585,9 @@ class SwiftEmitter {
           case "add": return `(${left} + ${right})`;
           case "sub": return `(${left} - ${right})`;
           case "mul": return `(${left} * ${right})`;
-          case "div": return `qntgenDiv(${left}, ${right})`;
-          case "mod": return `qntgenMod(${left}, ${right})`;
-          case "pow": return `qntgenPow(${left}, ${right})`;
+          case "div": return `${this.names.namespace}.qntgenDiv(${left}, ${right})`;
+          case "mod": return `${this.names.namespace}.qntgenMod(${left}, ${right})`;
+          case "pow": return `${this.names.namespace}.qntgenPow(${left}, ${right})`;
           case "eq": return this.valueEquality(expression.left.type, left, right);
           case "neq": return `!(${this.valueEquality(expression.left.type, left, right)})`;
           case "lt": return `(${left} < ${right})`;
@@ -616,13 +619,13 @@ class SwiftEmitter {
       }
       case "call": {
         const name = this.names.definitions.get(expression.definitionId)!;
-        return `${name}(${expression.arguments.map((arg) => this.expression(arg, context)).join(", ")})`;
+        return `${this.names.namespace}.${name}(${expression.arguments.map((arg) => this.expression(arg, context)).join(", ")})`;
       }
       case "record": {
         const type = this.findType(typeReferenceId(expression.type));
         if (type.kind !== "record") throw new Error("Validated record type has a non-record declaration.");
         const args = expression.fields.map((field) => `${this.recordField(type.id, field.name)}: ${this.expression(field.value, context)}`);
-        return `${this.names.types.get(type.id)!}(${args.join(", ")})`;
+        return `${this.names.qualified(this.names.types.get(type.id)!)}(${args.join(", ")})`;
       }
       case "field": {
         const type = this.findType(expression.record.type.kind === "typeRef" ? expression.record.type.id : "");
@@ -676,7 +679,7 @@ class SwiftEmitter {
           pattern += "(_)";
         }
       } else if (matchCase.binding !== undefined && referencesLocal(matchCase.body, matchCase.binding)) {
-        locals.set(matchCase.binding, "QuintUnit()");
+        locals.set(matchCase.binding, `${this.names.namespace}.QuintUnit()`);
       }
       lines.push(`  case ${pattern}:`);
       lines.push(`    return ${this.expression(matchCase.body, { ...context, locals, counter })}`);
@@ -692,7 +695,7 @@ class SwiftEmitter {
   }
 
   private valueEquality(type: IrType, left: string, right: string): string {
-    return type.kind === "str" ? `qntgenStringEquals(${left}, ${right})` : `(${left} == ${right})`;
+    return type.kind === "str" ? `${this.names.namespace}.qntgenStringEquals(${left}, ${right})` : `(${left} == ${right})`;
   }
 
   private stateField(id: string): string {
@@ -753,11 +756,11 @@ class SwiftMbtEmitter {
       '    guard let directory = specificDirectory ?? ProcessInfo.processInfo.environment["QUINT_MBT_TRACE_DIR"], !directory.isEmpty else {',
       `      throw XCTSkip("Set QUINT_MBT_TRACE_DIR_${this.names.moduleSnake.toUpperCase()} or QUINT_MBT_TRACE_DIR to replay official Quint traces.")`,
       "    }",
-      `    try replayOfficialTraces(in: URL(fileURLWithPath: directory), machine: ${this.names.machine}())`,
+      `    try replayOfficialTraces(in: URL(fileURLWithPath: directory), machine: ${this.names.qualified(this.names.machine)}())`,
       "  }",
       "}",
       "",
-      `private func replayOfficialTraces(in directory: URL, machine: ${this.names.machine}) throws {`,
+      `private func replayOfficialTraces(in directory: URL, machine: ${this.names.qualified(this.names.machine)}) throws {`,
       "  let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)",
       '    .filter { $0.pathExtension == "json" }',
       "    .sorted { $0.lastPathComponent < $1.lastPathComponent }",
@@ -828,11 +831,11 @@ class SwiftMbtEmitter {
       "  return value",
       "}",
       "",
-      "private func decodeUnit(_ raw: Any) throws -> QuintUnit {",
+      `private func decodeUnit(_ raw: Any) throws -> ${this.names.qualified("QuintUnit")} {`,
       '  guard let object = raw as? [String: Any], let tuple = object["#tup"] as? [Any], tuple.isEmpty else {',
       '    throw QntgenMbtError("Expected ITF unit")',
       "  }",
-      "  return QuintUnit()",
+      `  return ${this.names.qualified("QuintUnit")}()`,
       "}",
       "",
       "private func requireSomePick(_ raw: Any?, key: String) throws -> Any {",
@@ -854,7 +857,7 @@ class SwiftMbtEmitter {
     const typeName = this.names.types.get(type.id)!;
     const fields = type.fields.map((field) => swiftString(field.name)).join(", ");
     const lines = [
-      `private func decode${typeName}(_ raw: Any) throws -> ${typeName} {`,
+      `private func decode${typeName}(_ raw: Any) throws -> ${this.names.qualified(typeName)} {`,
       '  guard let object = raw as? [String: Any], Set(object.keys) == Set([' + fields + "]) else {",
       `    throw QntgenMbtError(${swiftString(`Expected record ${type.name} with exact fields`)})`,
       "  }",
@@ -864,14 +867,14 @@ class SwiftMbtEmitter {
       const decoder = this.decoder(field.type);
       return `${fieldName}: try ${decoder}(object[${swiftString(field.name)}]!)`;
     });
-    lines.push(`  return ${typeName}(${args.join(", ")})`, "}");
+    lines.push(`  return ${this.names.qualified(typeName)}(${args.join(", ")})`, "}");
     return lines;
   }
 
   private emitVariantDecoder(type: Extract<IrNamedType, { kind: "variant" }>): string[] {
     const typeName = this.names.types.get(type.id)!;
     const lines = [
-      `private func decode${typeName}(_ raw: Any) throws -> ${typeName} {`,
+      `private func decode${typeName}(_ raw: Any) throws -> ${this.names.qualified(typeName)} {`,
       '  guard let object = raw as? [String: Any], let tag = object["tag"] as? String, let payload = object["value"] else {',
       '    throw QntgenMbtError("Expected ITF variant")',
       "  }",
@@ -880,7 +883,7 @@ class SwiftMbtEmitter {
     for (const variantCase of type.cases) {
       const caseName = this.names.variantCases.get(type.id)!.get(variantCase.tag)!;
       const value = variantCase.payload.kind === "unit"
-        ? `try decodeUnit(payload); return .${caseName}`
+        ? `_ = try decodeUnit(payload); return .${caseName}`
         : `return .${caseName}(try ${this.decoder(variantCase.payload)}(payload))`;
       lines.push(`  case ${swiftString(variantCase.tag)}:`, `    ${value}`);
     }
@@ -894,7 +897,7 @@ class SwiftMbtEmitter {
 
   private emitStateDecoder(): string[] {
     const lines = [
-      `private func decode${this.names.state}(_ raw: [String: Any]) throws -> ${this.names.state} {`,
+      `private func decode${this.names.state}(_ raw: [String: Any]) throws -> ${this.names.qualified(this.names.state)} {`,
       `  guard Set(raw.keys).subtracting(["#meta", "mbt::actionTaken", "mbt::nondetPicks"]) == Set([${this.ir.state.map((field) => swiftString(field.traceKey)).join(", ")}]) else {`,
       '    throw QntgenMbtError("ITF state fields do not match the generated model")',
       "  }",
@@ -903,13 +906,13 @@ class SwiftMbtEmitter {
       const name = this.names.stateFields.get(field.id)!;
       return `${name}: try ${this.decoder(field.type)}(raw[${swiftString(field.traceKey)}]!)`;
     });
-    lines.push(`  return ${this.names.state}(${fields.join(", ")})`, "}", "");
+    lines.push(`  return ${this.names.qualified(this.names.state)}(${fields.join(", ")})`, "}", "");
     return lines;
   }
 
   private emitEventDecoder(): string[] {
     const lines = [
-      `private func decode${this.names.event}(_ name: String, picks: [String: Any]) throws -> ${this.names.event} {`,
+      `private func decode${this.names.event}(_ name: String, picks: [String: Any]) throws -> ${this.names.qualified(this.names.event)} {`,
       "  switch name {",
     ];
     for (const action of this.ir.actions) {

@@ -22,11 +22,12 @@ npx @shunirr/qntgen generate spec.qnt --main my_module --target swift \
   --test-out Tests/MyAppTests/Generated --swift-module MyApp
 ```
 
-The Swift target emits files into an existing app's source and test targets; it
-does not create a nested Swift package. The host app must include the pinned
-`attaswift/BigInt` 6.0.1 product in its model target, and in its test target
-when `--test-out` is used. See the repository's [Swift usage guide](https://github.com/shunirr/qntgen/blob/main/docs/usage.md#swift-target) for
-the manifest entries and trace replay command.
+The Swift target emits model-namespaced files. For a build-integrated setup
+that keeps generated code out of source control, apply qntgen's
+`QntgenBuildPlugin` to the app and test targets. The host app must include the
+pinned `attaswift/BigInt` 6.0.1 product in both targets. See the repository's
+[Swift usage guide](https://github.com/shunirr/qntgen/blob/main/docs/usage.md#swift-target)
+for plugin configuration and trace replay.
 
 The supported subset covers scalar/record/variant types and type aliases,
 pure defs/vals, arbitrary-precision integer arithmetic (`+ - * / % ^`),

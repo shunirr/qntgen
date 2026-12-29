@@ -193,11 +193,12 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
     const source = readFileSync(path.join(sourceDirectory, "swift_unicode_strings.swift"), "utf8");
     assert.match(source, /left\.utf8\.elementsEqual\(right\.utf8\)/);
     assert.match(source, /qntgenStringEquals\(state\.plain, "é"\)/);
-    assert.match(source, /recordEqual: \(state\.label == Label\(text: "é"\)\)/);
+    assert.match(source, /recordEqual: \(state\.label == SwiftUnicodeStringsModel\.Label\(text: "é"\)\)/);
     assert.match(source, /variantEqual: \(state\.caption == \.plain\("é"\)\)/);
     assert.match(source, /public static func == \(lhs: Label, rhs: Label\)/);
     assert.match(source, /public static func == \(lhs: Caption, rhs: Caption\)/);
-    assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsState, rhs: SwiftUnicodeStringsState\)/);
+    assert.match(source, /public enum SwiftUnicodeStringsModel/);
+    assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsModel\.SwiftUnicodeStringsState, rhs: SwiftUnicodeStringsModel\.SwiftUnicodeStringsState\)/);
     assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsEvent, rhs: SwiftUnicodeStringsEvent\)/);
     assert.match(readFileSync(path.join(testDirectory, "swift_unicode_strings_mbt_tests.swift"), "utf8"), /@testable import UnicodeHost/);
   } finally {

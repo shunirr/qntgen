@@ -61,7 +61,8 @@ Instructions for contributors and coding agents working in this repository.
 ## Package Layout
 
 - `ir/`: Language-neutral Portable Model IR (`schema.json`, `SEMANTICS.md`, `VERSIONING.md`, `examples/`).
-- `packages/qntgen/`: TypeScript frontend and Swift backend (`@shunirr/qntgen` npm package, `qntgen` CLI + programmatic API; `generate --target swift` emits app-target source and optional MBT XCTest files).
+- `packages/qntgen/`: TypeScript frontend and Swift backend (`@shunirr/qntgen` npm package, `qntgen` CLI + programmatic API; `generate --target swift` emits model-namespaced Swift and optional MBT XCTest files).
+- `packages/qntgen_swift_plugin/`: SwiftPM/Xcode build plugin that invokes the installed qntgen npm CLI and places generated sources in build output.
 - `packages/qntgen_dart/`: Dart code & MBT harness generator (`qntgen_dart`).
 - `packages/qntgen_mbt/`: Generic Dart MBT replay runtime (`qntgen_mbt`, zero dependency on `qntgen_dart`).
 - `examples/`: Self-contained Quint + Dart/Swift conformance examples (`counter`, `turnstile`, `swap`, `parameterized_counter`, `async_request`, `ledger`).

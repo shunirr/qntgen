@@ -5,9 +5,11 @@ All notable changes to `qntgen` are documented in this file.
 ## Unreleased
 
 - Added `qntgen generate --target swift` and the `generateSwiftFiles` API.
-  Generated app-target source includes immutable model types and a pure
+  Generated model-namespaced source includes immutable model types and a pure
   reducer; optional XCTest source replays official Quint ITF traces.
 - Swift host targets use `BigInt` 6.0.1 for Quint's arbitrary-precision ints.
+- Added the `QntgenBuildPlugin` SwiftPM/Xcode build plugin. It invokes a local
+  qntgen npm installation and emits model and test source into build output.
 - Preserve Quint's exact string equality in Swift, including nested record,
   variant, state, and event values, without Unicode normalization.
 

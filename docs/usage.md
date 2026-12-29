@@ -277,53 +277,79 @@ generator version.
 
 ## Swift target
 
-The TypeScript CLI emits Swift source into an existing app target, matching the
-Dart generator's app-local output. It writes immutable model types and a pure
-reducer to `--out`. If `--test-out` is provided, it also writes an XCTest file
-that strictly decodes and replays official Quint ITF traces. `--swift-module`
-sets the host module imported by that test file. No separate `Package.swift` is
-generated.
+Use the SwiftPM build plugin to keep Quint as the single hand-written model
+source. The plugin invokes the qntgen npm CLI during the app and test target
+builds; generated `.swift` files go to SwiftPM's build directory and do not
+need to be committed.
 
-Quint `int` values use `BigInt` from `attaswift/BigInt` 6.0.1, so add that
-package product to the host app target and, when generated MBT tests are
-enabled, to its test target as well.
+Install Node.js 24, the qntgen npm version that includes Swift support, and its
+peer dependency `@informalsystems/quint` 0.35.1 in the app repository. The plugin
+does not download tools while building. It looks for the local npm installation
+at `node_modules/@shunirr/qntgen` and Quint at `node_modules/.bin/quint`.
 
-```sh
-node packages/qntgen/dist/cli/index.js generate \
-  examples/counter/specs/counter.qnt --main counter \
-  --target swift \
-  --out Sources/MyApp/Generated \
-  --test-out Tests/MyAppTests/Generated \
-  --swift-module MyApp
+Add `qntgen.json` at the repository root:
 
-# Generate traces with the official Quint simulator (Step 4 above), then replay:
-QUINT_MBT_TRACE_DIR=build/traces swift test
+```json
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "input": "Specs/counter.qnt",
+      "main": "counter",
+      "sourceTarget": "MyApp",
+      "testTarget": "MyAppTests",
+      "swiftModule": "MyApp"
+    }
+  ]
+}
 ```
 
-For SwiftPM, add the dependency and product to the host manifest:
+For SwiftPM, add the qntgen plugin and BigInt dependencies, then apply the
+plugin to both app and test targets:
 
 ```swift
-dependencies: [
-  .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
-],
-targets: [
-  .target(
-    name: "MyApp",
-    dependencies: [.product(name: "BigInt", package: "BigInt")],
-  ),
-  .testTarget(
-    name: "MyAppTests",
-    dependencies: ["MyApp", .product(name: "BigInt", package: "BigInt")],
-  ),
-],
+let package = Package(
+  name: "MyApp",
+  dependencies: [
+    .package(url: "https://github.com/shunirr/qntgen.git", from: "0.2.0"),
+    .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
+  ],
+  targets: [
+    .target(
+      name: "MyApp",
+      dependencies: [.product(name: "BigInt", package: "BigInt")],
+      plugins: [.plugin(name: "QntgenBuildPlugin", package: "qntgen")],
+    ),
+    .testTarget(
+      name: "MyAppTests",
+      dependencies: ["MyApp", .product(name: "BigInt", package: "BigInt")],
+      plugins: [.plugin(name: "QntgenBuildPlugin", package: "qntgen")],
+    ),
+  ],
+)
 ```
 
-The generated test requires at least one `.json` trace and checks the initial
-state, every transition, and action coverage. Set
-`QUINT_MBT_TRACE_DIR_COUNTER` to override the directory for a generated
-`counter` test when the host package contains multiple generated models. Omit
-`--test-out` to generate production source only; `--swift-module` is then not
-needed.
+The Xcode project workflow uses the same package dependency and applies
+`QntgenBuildPlugin` to the app and test targets from the target editor's Build
+Tool Plug-ins section. The plugin works with Swift tools 6.0 or newer. Xcode
+indexes generated declarations after the first build.
+
+Each model is namespaced by its Quint module, so two models with the same
+record names and helper definitions can share a host target. For example, the
+counter machine is available as `CounterModel.CounterMachine`. Quint `int`
+values use `BigInt` from `attaswift/BigInt` 6.0.1; add its product to both host
+targets because generated MBT tests also decode integers.
+
+The generated XCTest requires at least one `.json` trace and checks the initial
+state, every transition, and action coverage. Generate traces with the official
+Quint simulator, then run `QUINT_MBT_TRACE_DIR=build/traces swift test`. When
+there are multiple model entries, set `QUINT_MBT_TRACE_DIR_<MODEL>` for a
+model-specific trace directory.
+
+The CLI also supports direct source generation with `qntgen generate --target
+swift` for environments that do not use SwiftPM plugins; this is an explicit
+manual generation path and writes into the directories given to `--out` and
+`--test-out`.
 
 The Swift generator revalidates Portable Model IR before writing output. Name
 collisions after Swift identifier conversion fail with
