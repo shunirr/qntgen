@@ -590,6 +590,43 @@ function verifyNodeAndPnpm() {
   return { npmPackages: pkgCount };
 }
 
+function verifyApalacheToolchain() {
+  const manifestPath = path.join(repoRoot, "scripts", "apalache-toolchain.json");
+  if (!existsSync(manifestPath)) {
+    fail("Missing scripts/apalache-toolchain.json.");
+    return;
+  }
+
+  let toolchain;
+  try {
+    toolchain = JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (error) {
+    fail(
+      `Invalid scripts/apalache-toolchain.json: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return;
+  }
+
+  if (toolchain.javaMajor !== 21) {
+    fail(`Apalache Java major must be pinned to 21 (found ${toolchain.javaMajor ?? "<missing>"}).`);
+  }
+  if (toolchain.apalacheVersion !== "0.62.4") {
+    fail(`Apalache must be pinned to 0.62.4 (found ${toolchain.apalacheVersion ?? "<missing>"}).`);
+  }
+  if (!/^[0-9a-f]{64}$/.test(toolchain.apalacheSha256 ?? "")) {
+    fail("Apalache archive must have a lowercase 64-character SHA-256 pin.");
+  }
+
+  const workflowPath = path.join(repoRoot, ".github", "workflows", "ci.yml");
+  const workflow = readFileSync(workflowPath, "utf8");
+  if (
+    !workflow.includes("actions/setup-java@v6.3.0") ||
+    !workflow.includes("java-version: '21'")
+  ) {
+    fail("CI must install Java 21 using actions/setup-java@v6.3.0 for Apalache verification.");
+  }
+}
+
 function findDartPackageDirs() {
   const dirs = [];
   const skip = new Set(["node_modules", ".dart_tool", ".fvm", "build", "dist", ".git"]);
@@ -748,6 +785,7 @@ function verifyDartPackages() {
 
 const ghaSummary = verifyGitHubActions();
 const nodeSummary = verifyNodeAndPnpm();
+verifyApalacheToolchain();
 const dartSummary = verifyDartPackages();
 
 if (errors.length > 0) {
@@ -762,5 +800,6 @@ console.log(
   `Supply-chain verification passed: ` +
     `${ghaSummary.workflows} workflows (${ghaSummary.lockedDeps} SHA-locked GitHub Actions deps), ` +
     `${nodeSummary.npmPackages} npm packages with integrity hashes, ` +
+    `Java 21 / Apalache 0.62.4 toolchain pins, ` +
     `${dartSummary.dartDirs} Dart packages (${dartSummary.dartLockEntries} pubspec.lock entries with SHA-256 content hashes).`,
 );

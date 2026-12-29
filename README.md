@@ -35,6 +35,7 @@ Supporting directories: [`examples/`](examples) (self-contained Quint + Dart con
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` (run via `pnpm exec quint`) |
+| Java | `21` (Apalache `0.62.4` bounded checks in the full E2E suite) |
 | Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 Use exactly these versions; the toolchain is pinned so that regeneration is reproducible byte for byte.
@@ -55,7 +56,7 @@ dart pub add --dev qntgen_mbt
 In this repository:
 
 ```sh
-# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), then:
+# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), and Java 21 for E2E:
 pnpm install --frozen-lockfile
 
 # One-command end-to-end conformance (counter example: check → IR → Dart →
@@ -114,11 +115,14 @@ cd packages/qntgen_dart && fvm dart analyze \
   && fvm dart format --output=none --set-exit-if-changed . \
   && fvm dart test
 
-# Full end-to-end conformance (Quint → IR → Dart → traces → MBT)
+# Full end-to-end conformance, Apalache bounded checks, and mutation tests
 bash scripts/e2e.sh
 ```
 
-GitHub Actions runs all of the above on every push and pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+The E2E suite runs Apalache bounded checks on the internal protocol specs and
+all examples through 10 steps. This checks bounded executions and does not
+establish an unbounded proof. GitHub Actions runs the suite on every push and
+pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Documentation
 

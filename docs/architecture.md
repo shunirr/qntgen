@@ -139,5 +139,8 @@ bash scripts/e2e.sh                                                          # f
 ```
 
 The e2e script runs the complete diagram above — spec → IR → Dart → harness →
-official traces → replay — for each example, plus mutation negative controls
-that verify the MBT suite actually detects semantically broken mutants.
+official traces → replay — for each example, plus Apalache bounded checks
+through 10 steps for the internal protocol specs and examples. It also runs
+mutation negative controls that verify the MBT suite detects semantically
+broken mutants. The model checks require Java 21 and are bounded checks, not
+unbounded proofs.

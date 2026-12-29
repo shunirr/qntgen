@@ -55,6 +55,7 @@ declare the release complete until registry verification succeeds.
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` |
+| Java | `21` (Apalache `0.62.4` bounded model checker) |
 | Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 ## Release gate
