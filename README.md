@@ -128,7 +128,8 @@ GitHub Actions runs all of the above on every push and pull request — see [`.g
 | [`docs/supported-subset.md`](docs/supported-subset.md) | Exactly which Quint constructs are supported, and what is rejected or deferred |
 | [`docs/usage.md`](docs/usage.md) | Step-by-step workflow, CLI reference, troubleshooting, known MBT limitations |
 | [`docs/architecture.md`](docs/architecture.md) | Architecture diagram, module boundaries, oracle separation, provenance & fingerprinting |
-| [`docs/release.md`](docs/release.md) | v0.1.0 release gate checklist and packaging validation |
+| [`docs/release.md`](docs/release.md) | Release workflow, release gate, packaging validation, registry publishing, and post-release checks |
+| [`AGENTS.md`](AGENTS.md) | Contributor and coding-agent workflow: worktree → PR → GitHub merge, coverage/IR sync rules, verification commands, release policy |
 | [`ir/SEMANTICS.md`](ir/SEMANTICS.md) | Executable semantics of Portable Model IR 0.2 |
 | [`ir/VERSIONING.md`](ir/VERSIONING.md) | IR versioning policy and reproducible-provenance rules |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Full design document (background, requirements, phases) |
