@@ -1,10 +1,14 @@
 # qntgen
 
-Deterministic Quint to Portable Model IR frontend and CLI.
+Deterministic Quint to Portable Model IR frontend, Swift backend, and CLI.
 
 `qntgen` compiles a supported deterministic subset of Quint specs into
 schema-validated Portable Model IR (`0.2`) using the pinned official Quint
 CLI (`@informalsystems/quint@0.35.1`) with lossless `BigInt` JSON parsing.
+
+The published npm `0.1.0` release predates the Swift target. The `generate`
+command below is available from the repository build and will be included in a
+subsequent npm release.
 
 ```sh
 # Install globally (the executable name is `qntgen`)
@@ -13,6 +17,7 @@ npm install -g @shunirr/qntgen
 # Or run directly with npx
 npx @shunirr/qntgen check spec.qnt --main my_module
 npx @shunirr/qntgen compile spec.qnt --main my_module --out build/my_module.ir.json
+npx @shunirr/qntgen generate spec.qnt --main my_module --target swift --out build/my_module_swift
 ```
 
 The supported subset covers scalar/record/variant types and type aliases,
@@ -22,5 +27,5 @@ actions with simultaneous and conditional updates, action composition,
 `any` dispatch, and `nondet` finite input bindings.
 
 See the [repository documentation](https://github.com/shunirr/qntgen) for full
-usage, supported Quint subset, coverage metrics, and Dart code generation
+usage, supported Quint subset, coverage metrics, and Dart/Swift code generation
 guides.

@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   ci:
-    name: Node 24.16.0 / pnpm 9.15.1 / Java 21 / Dart 3.11.5
-    runs-on: ubuntu-latest
+    name: Node 24.16.0 / pnpm 9.15.1 / Java 21 / Dart 3.11.5 / Swift 6.4
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -46,6 +46,9 @@ jobs:
         uses: dart-lang/setup-dart@v1.9.0
         with:
           sdk: 3.11.5
+
+      - name: Check Swift toolchain
+        run: swift --version
 
       - name: Install Node dependencies (frozen lockfile, scripts disabled)
         run: pnpm install --frozen-lockfile --ignore-scripts

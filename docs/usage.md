@@ -1,6 +1,6 @@
 # Usage
 
-This guide walks through the full qntgen v0.1.0 workflow with real,
+This guide walks through the full qntgen workflow with real,
 implemented commands. All examples use the `examples/counter` specification
 (`examples/counter/specs/counter.qnt`); `bash scripts/e2e.sh` runs the same flow
 end to end for every example in one command.
@@ -16,6 +16,7 @@ Install exactly the pinned toolchain:
 | `@informalsystems/quint` | `0.35.1` (installed by `pnpm install`; run via `pnpm exec quint`) |
 | Java | `21` (required for Apalache checks in the full E2E suite) |
 | Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
+| Swift | `6.4` or newer (required for the Swift target and full E2E suite) |
 
 ```sh
 pnpm install --frozen-lockfile
@@ -273,3 +274,29 @@ generator version.
 - **Integration concerns are out of scope.** Async ordering, UI, and external
   effects still need your regular integration tests; MBT covers the pure
   machine only.
+
+## Swift target
+
+The TypeScript CLI also generates a complete SwiftPM package from the same
+Quint source. It includes immutable model types, a pure reducer, and an XCTest
+that strictly decodes and replays official Quint ITF traces. Quint `int`
+values use `BigInt` from `attaswift/BigInt` 6.0.1 so generated state and
+arithmetic retain arbitrary precision.
+
+```sh
+node packages/qntgen/dist/cli/index.js generate \
+  examples/counter/specs/counter.qnt --main counter \
+  --target swift --out build/counter-swift
+
+# Generate traces with the official Quint simulator (Step 4 above), then replay:
+QUINT_MBT_TRACE_DIR=build/traces swift test --package-path build/counter-swift
+```
+
+The generated test requires at least one `.json` trace and checks the initial
+state, each transition, and action coverage. Set `QUINT_MBT_TRACE_DIR_COUNTER`
+to override the directory for a generated `counter` test when a Swift package
+contains more than one model. The generated `Package.swift` pins BigInt.
+
+The Swift generator revalidates Portable Model IR before writing output. Name
+collisions after Swift identifier conversion fail with
+`error[E_SWIFT_IDENTIFIER_COLLISION]`.

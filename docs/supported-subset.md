@@ -3,7 +3,8 @@
 This page lists **exactly** which Quint constructs qntgen compiles to Portable
 Model IR 0.2 and which it rejects. Anything not listed as supported **fails
 with a structured diagnostic** (`error[E_*]` on the CLI, an `ir_validation` JSON
-object on the Dart generator). The tools never guess: unsupported input is
+object on the Dart generator or a `CompileError` diagnostic from the Swift
+generator). The tools never guess: unsupported input is
 never compiled to `TODO`, `null`, `true`, or empty stubs.
 
 The normative semantics live in [`ir/SEMANTICS.md`](../ir/SEMANTICS.md); this
@@ -30,16 +31,16 @@ opcode list, and the counting methodology.
 
 ### Types
 
-| Quint type | IR type | Generated Dart | Notes |
+| Quint type | IR type | Generated Dart / Swift | Notes |
 | --- | --- | --- | --- |
-| `int` | `{"kind": "int"}` | `BigInt` | Arbitrary-precision mathematical integer, end to end. |
-| `bool` | `{"kind": "bool"}` | `bool` | No implicit truthy/falsy conversion. |
+| `int` | `{"kind": "int"}` | Dart `BigInt`; Swift `BigInt` | Arbitrary-precision mathematical integer, end to end. |
+| `bool` | `{"kind": "bool"}` | Dart `bool`; Swift `Bool` | No implicit truthy/falsy conversion. |
 | `str` | `{"kind": "str"}` | `String` | Literals and equality/inequality comparison only (exact contents, no normalization). |
 | unit | `{"kind": "unit"}` | generated unit value | Used by nullary variant constructors. |
-| `type Alias = { f: T, ... }` | `{"kind": "record", ...}` | immutable `final class` | Named records; structural equality independent of field order. |
-| `type T = A \| B(payload) \| ...` | `{"kind": "variant", ...}` | sealed class + case classes | Named variants; tag + typed payload, never replaced by untagged `null`. |
-| `type X = int` / `bool` / `str` / unit | underlying IR type | underlying Dart type | Transparent scalar/unit type aliases. |
-| `type Y = X` (record/variant alias) | canonical named type | canonical class | Transparent alias; no duplicate IR named type is emitted. |
+| `type Alias = { f: T, ... }` | `{"kind": "record", ...}` | Dart immutable `final class`; Swift immutable `struct` | Named records; structural equality independent of field order. |
+| `type T = A \| B(payload) \| ...` | `{"kind": "variant", ...}` | Dart sealed class + case classes; Swift enum | Named variants; tag + typed payload, never replaced by untagged `null`. |
+| `type X = int` / `bool` / `str` / unit | underlying IR type | underlying target type | Transparent scalar/unit type aliases. |
+| `type Y = X` (record/variant alias) | canonical named type | canonical target type | Transparent alias; no duplicate IR named type is emitted. |
 
 ### Definitions and bindings
 
@@ -121,5 +122,5 @@ import rejection, subset checking, semantic validation (unique IDs and trace
 keys, typed references, exhaustive `init`/update coverage, acyclic definitions,
 exactly-once trace input bindings, exhaustive variant matching), JSON Schema
 validation of the emitted IR, and provenance stamping. A failure at any stage
-aborts the whole compilation; no partial output is written. The Dart generator
-independently revalidates the IR document before generating anything.
+aborts the whole compilation; no partial output is written. The Dart and Swift
+generators independently revalidate the IR document before generating anything.

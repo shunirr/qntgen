@@ -105,6 +105,53 @@ test("qntgen compile preserves existing output when validation fails", () => {
   }
 });
 
+test("qntgen generate emits a SwiftPM package", () => {
+  const temp = withTempQuintFiles({});
+  try {
+    const output = path.join(temp.dir, "swift-package");
+    const result = runCli([
+      "generate",
+      "examples/counter/specs/counter.qnt",
+      "--main",
+      "counter",
+      "--target",
+      "swift",
+      "--out",
+      output,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.match(readFileSync(path.join(output, "Package.swift"), "utf8"), /name: "Counter"/);
+    assert.match(
+      readFileSync(path.join(output, "Sources", "Counter", "counter.swift"), "utf8"),
+      /public struct CounterMachine/,
+    );
+    assert.match(
+      readFileSync(path.join(output, "Tests", "CounterTests", "counter_mbt_tests.swift"), "utf8"),
+      /testOfficialQuintTracesConform/,
+    );
+  } finally {
+    temp.cleanup();
+  }
+});
+
+test("qntgen generate requires an implemented target", () => {
+  const noTarget = runCli(["generate", "examples/counter/specs/counter.qnt", "--out", "/tmp/no-target"]);
+  assert.equal(noTarget.status, 1);
+  assert.match(noTarget.stderr, /generate currently requires --target swift/);
+
+  const unknownTarget = runCli([
+    "generate",
+    "examples/counter/specs/counter.qnt",
+    "--target",
+    "kotlin",
+    "--out",
+    "/tmp/unknown-target",
+  ]);
+  assert.equal(unknownTarget.status, 1);
+  assert.match(unknownTarget.stderr, /generate currently requires --target swift/);
+});
+
 test("qntgen check succeeds for valid fixture and fails for invalid input", () => {
   const ok = runCli(["check", fixturePath("counter.qnt"), "--main", "counter"]);
   assert.equal(ok.status, 0, ok.stderr);

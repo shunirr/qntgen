@@ -1,7 +1,7 @@
 # Quint Codegen — 設計・実装計画
 
 - 作成日: 2026-12-28
-- ステータス: v0.1.0 に向けた実装前の設計案
+- ステータス: v0.1.0 に向けた実装前の設計を記録。現在の実装仕様は `usage.md` と `architecture.md` を参照。
 - 対象読者: Coding Agent（Orca 等）および開発者
 - プロジェクト名・パッケージ名は仮称。公開前に名前、ライセンス、公開権限を確認する。
 
@@ -11,7 +11,7 @@
 
 現状では Quint と Dart を別々に維持する必要がある。AI を介した変換は便利だが、コードとテストの同期、変換結果のレビューが各機能の開発者に求められる。
 
-**Quint を実行可能なドメインロジックの Single Source of Truth とする決定的なコード生成ツールチェーンを、独立した OSS として開発する。** Quint の実行可能なサブセットを言語非依存の IR に変換し、ターゲット言語の実装コード、型、テストハーネスを生成する。最初のターゲットは Dart。将来は TypeScript、Kotlin、Swift などのバックエンドを追加可能とする。
+**Quint を実行可能なドメインロジックの Single Source of Truth とする決定的なコード生成ツールチェーンを、独立した OSS として開発する。** Quint の実行可能なサブセットを言語非依存の IR に変換し、ターゲット言語の実装コード、型、テストハーネスを生成する。最初のターゲットは Dart。Portable Model IR を共通契約として保ち、Swift target も追加する。
 
 Protocol Buffers のような開発体験を、データ構造ではなく状態・振る舞いの定義に適用するイメージ。
 
@@ -46,18 +46,23 @@ flowchart TD
     IR --> B["Dart code generator"]
     B --> D["Generated Dart"]
     B --> H["Generated MBT harness"]
+    IR --> SW["Swift backend"]
+    SW --> SD["Generated SwiftPM model"]
+    SW --> ST["Generated XCTest replay"]
     Q --> S["Official Quint simulator"]
     S --> T["ITF traces and MBT metadata"]
     T --> M["Generic Dart MBT runtime"]
     D --> M
     H --> M
+    T --> ST
+    SD --> ST
     M --> R["Conformance report"]
     D --> A["Application"]
     Q --> V["Quint model checking"]
-    IR -. future .-> X["Other language backends"]
+    IR -. future .-> X["TypeScript / Kotlin backends"]
 ```
 
-生成経路とオラクル経路を分離する。期待値を独自 IR のインタプリタや生成 Dart の遷移規則から生成してはならない。誤った変換を同じ誤った規則でテストすることになるためである。
+生成経路とオラクル経路を分離する。期待値を独自 IR のインタプリタや生成 Dart/Swift の遷移規則から生成してはならない。誤った変換を同じ誤った規則でテストすることになるためである。
 
 ### 2.1 パッケージ境界
 
@@ -65,13 +70,13 @@ Monorepo で開発し、npm と pub.dev に独立したパッケージとして�
 
 | 仮称 | 言語・配布先 | 責務 |
 |---|---|---|
-| quint-codegen | TypeScript / npm | CLI、公式 Quint 呼び出し、サブセット検証、IR lowering |
+| qntgen frontend / Swift backend | TypeScript / npm | CLI、公式 Quint 呼び出し、サブセット検証、IR lowering、SwiftPM + XCTest 生成 |
 | Portable IR | JSON Schema + Markdown / GitHub、必要なら npm に同梱 | 言語非依存の公開契約、実行意味論、バージョン管理、fixtures |
 | quint_codegen | Dart / pub.dev | IR から Dart コードおよび MBT ハーネスの生成 |
 | quint_mbt | Dart / pub.dev | ITF 読み込み、トレース再生、状態比較、レポート |
 | quint_runtime（必要な場合のみ） | Dart / pub.dev | 生成実装のための最小の共通 runtime |
 
-プロダクション Dart コードは Node.js、Quint CLI、モデルチェッカー、テストパッケージに依存しない。quint_mbt はコード生成器に依存せず、手書き Dart 実装にも利用できる独立ライブラリにする。追加 runtime は必要性が確認できるまで作らない。
+プロダクション Dart コードは Node.js、Quint CLI、モデルチェッカー、テストパッケージに依存しない。生成 Swift は任意精度整数のため BigInt package に依存し、生成された XCTest は Foundation と XCTest を利用する。qntgen_mbt はコード生成器に依存せず、手書き Dart 実装にも利用できる独立ライブラリにする。
 
 ### 2.2 推奨リポジトリ構成
 
