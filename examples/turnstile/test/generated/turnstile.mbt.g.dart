@@ -2,8 +2,8 @@
 // mainFile: examples/turnstile/specs/turnstile.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.0
-// fingerprint: b9ee3c60ae51cc7c6a8a3084706ab0eb27654476462d3452cefb29490d56903f
+// generatorVersion: 0.2.1
+// fingerprint: 44d769bcad915dee840eded5617a3a7916cceb2b04e022679f0601f9c35eebce
 import 'package:turnstile_example/generated/turnstile.g.dart';
 import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 

@@ -2,8 +2,8 @@
 // mainFile: examples/swap/specs/swap.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.0
-// fingerprint: 308eb92deafd515b9a2fdf25366cd6b688a62e64621fa77d981d7448806a80ca
+// generatorVersion: 0.2.1
+// fingerprint: e37a2d578332cfc9661adf8f8796af8fce53bdcaea86245ce51e1d938e1f5cfe
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class SwapState {

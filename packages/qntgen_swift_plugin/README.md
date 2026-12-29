@@ -32,7 +32,7 @@ to both the app and test targets in `Package.swift`:
 let package = Package(
   name: "MyApp",
   dependencies: [
-    .package(url: "https://github.com/shunirr/qntgen.git", from: "0.2.0"),
+    .package(url: "https://github.com/shunirr/qntgen.git", from: "0.2.1"),
     .package(url: "https://github.com/attaswift/BigInt.git", exact: "6.0.1"),
   ],
   targets: [

@@ -7,17 +7,27 @@ and this project aims to follow [Semantic Versioning](https://semver.org/) for
 the npm and pub.dev packages. The Portable Model IR contract is versioned
 independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-29
+
+Prepared for the npm release of `@shunirr/qntgen@0.2.1`. The pub.dev packages
+remain at `0.1.0` and are not part of this release.
 
 ### Added
 
-- Swift MBT action coverage can be relaxed with `qntgen generate --allow-uncovered` or `QUINT_MBT_ALLOW_UNCOVERED=true` at test runtime, matching the Dart harness.
-- Documented that `quint verify` writes `_apalache-out/` and projects should ignore it.
+- Swift MBT action coverage can be relaxed with
+  `qntgen generate --allow-uncovered` or
+  `QUINT_MBT_ALLOW_UNCOVERED=true` at test runtime, matching the Dart harness.
+- Documented that `quint verify` writes `_apalache-out/` and projects should
+  ignore it.
 
 ### Fixed
 
-- `QntgenBuildPlugin` resolves Xcode project targets by `displayName`, fixing `XcodeBuildToolPlugin` builds under `xcodebuild`.
-- Generated Swift models, states, events, transitions, and machines conform to `Hashable` and `Sendable`; generated hashing is consistent with exact UTF-8 string equality.
+- `QntgenBuildPlugin` resolves Xcode project targets by `displayName`, fixing
+  `XcodeBuildToolPlugin` builds under `xcodebuild`.
+- Generated Swift models, states, events, transitions, and machines conform to
+  `Hashable` and `Sendable`; generated hashing is consistent with exact UTF-8
+  string equality, and Swift standard library names are qualified to avoid
+  collisions with model types or fields.
 
 ## [0.2.0] - 2026-12-29
 
@@ -153,6 +163,6 @@ to pub.dev as [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
   compiler; disabled-guard behavior must be covered by dedicated negative
   fixtures. See [`docs/usage.md`](docs/usage.md#known-mbt-limitations).
 
-[Unreleased]: https://github.com/shunirr/qntgen/compare/v0.2.0...HEAD
 [0.1.0]: https://github.com/shunirr/qntgen/releases/tag/v0.1.0
 [0.2.0]: https://github.com/shunirr/qntgen/releases/tag/v0.2.0
+[0.2.1]: https://github.com/shunirr/qntgen/releases/tag/v0.2.1

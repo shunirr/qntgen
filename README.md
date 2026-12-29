@@ -55,8 +55,10 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.0` release adds the Swift target and build plugin. The pub.dev
-packages remain at `0.1.0` in this npm-only release.
+The npm `0.2.0` release added the Swift target and build plugin. An npm
+`0.2.1` release with Swift plugin and generated-code fixes is prepared but not
+published yet, so the registry install above currently resolves to `0.2.0`.
+The pub.dev packages remain at `0.1.0` in this npm-only release.
 
 In this repository:
 
@@ -206,7 +208,8 @@ module imports remain **not supported** — see
 
 The current npm release is
 [`@shunirr/qntgen@0.2.0`](https://www.npmjs.com/package/@shunirr/qntgen), which
-adds the Swift target and build plugin.
+adds the Swift target and build plugin; an npm `0.2.1` release with Swift
+plugin and generated-code fixes is prepared but not published yet.
 [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
 [`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt) remain the current
 pub.dev releases. Release details are in [`docs/release.md`](docs/release.md).
