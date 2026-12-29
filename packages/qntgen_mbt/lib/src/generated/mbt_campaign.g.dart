@@ -3,7 +3,7 @@
 // quintVersion: 0.35.1
 // irVersion: 0.1
 // generatorVersion: 0.1.0
-// fingerprint: 51041fec1811d180ad7d34893ab60b068de937e7a3e9d1156a0995f0a000165f
+// fingerprint: a3ff4b750da4249aa0b3931ced4c5ed4f20d81ddc695899cf9f25a688f541bfa
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
@@ -72,6 +72,7 @@ final class MbtCampaignState {
     required this.inTrace,
     required this.stepsReplayed,
     required this.mismatches,
+    required this.stepsRequired,
   });
   final CampaignStatus status;
   final BigInt tracesTotal;
@@ -79,6 +80,7 @@ final class MbtCampaignState {
   final bool inTrace;
   final BigInt stepsReplayed;
   final BigInt mismatches;
+  final bool stepsRequired;
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -88,7 +90,8 @@ final class MbtCampaignState {
           other.tracesCompleted == tracesCompleted &&
           other.inTrace == inTrace &&
           other.stepsReplayed == stepsReplayed &&
-          other.mismatches == mismatches;
+          other.mismatches == mismatches &&
+          other.stepsRequired == stepsRequired;
   @override
   int get hashCode => Object.hashAll([
     status,
@@ -97,10 +100,11 @@ final class MbtCampaignState {
     inTrace,
     stepsReplayed,
     mismatches,
+    stepsRequired,
   ]);
   @override
   String toString() =>
-      'MbtCampaignState(status: $status, tracesTotal: $tracesTotal, tracesCompleted: $tracesCompleted, inTrace: $inTrace, stepsReplayed: $stepsReplayed, mismatches: $mismatches)';
+      'MbtCampaignState(status: $status, tracesTotal: $tracesTotal, tracesCompleted: $tracesCompleted, inTrace: $inTrace, stepsReplayed: $stepsReplayed, mismatches: $mismatches, stepsRequired: $stepsRequired)';
 }
 
 sealed class MbtCampaignEvent {
@@ -219,6 +223,7 @@ final class MbtCampaignMachine {
     inTrace: false,
     stepsReplayed: BigInt.zero,
     mismatches: BigInt.zero,
+    stepsRequired: false,
   );
   MbtCampaignTransition reduce(MbtCampaignState state, MbtCampaignEvent event) {
     switch (event) {
@@ -235,6 +240,7 @@ final class MbtCampaignMachine {
             inTrace: false,
             stepsReplayed: BigInt.zero,
             mismatches: BigInt.zero,
+            stepsRequired: false,
           ),
         );
       case BeginTrace():
@@ -251,6 +257,7 @@ final class MbtCampaignMachine {
             inTrace: true,
             stepsReplayed: state.stepsReplayed,
             mismatches: state.mismatches,
+            stepsRequired: state.stepsRequired,
           ),
         );
       case RecordStepApplied():
@@ -265,6 +272,7 @@ final class MbtCampaignMachine {
             inTrace: state.inTrace,
             stepsReplayed: (state.stepsReplayed + BigInt.one),
             mismatches: state.mismatches,
+            stepsRequired: state.stepsRequired,
           ),
         );
       case RecordMismatch():
@@ -279,6 +287,7 @@ final class MbtCampaignMachine {
             inTrace: false,
             stepsReplayed: state.stepsReplayed,
             mismatches: (state.mismatches + BigInt.one),
+            stepsRequired: state.stepsRequired,
           ),
         );
       case FinishTrace():
@@ -293,6 +302,7 @@ final class MbtCampaignMachine {
             inTrace: false,
             stepsReplayed: state.stepsReplayed,
             mismatches: state.mismatches,
+            stepsRequired: state.stepsRequired,
           ),
         );
       case FinalizeCampaign(
@@ -316,6 +326,7 @@ final class MbtCampaignMachine {
             inTrace: state.inTrace,
             stepsReplayed: state.stepsReplayed,
             mismatches: state.mismatches,
+            stepsRequired: _p1,
           ),
         );
     }

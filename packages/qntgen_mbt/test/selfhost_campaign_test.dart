@@ -21,6 +21,7 @@ final class MbtCampaignReplayDriver
     'inTrace',
     'stepsReplayed',
     'mismatches',
+    'stepsRequired',
   };
 
   @override
@@ -84,6 +85,7 @@ final class MbtCampaignReplayDriver
     'inTrace': ItfBool(actual.inTrace),
     'stepsReplayed': ItfInt(actual.stepsReplayed),
     'mismatches': ItfInt(actual.mismatches),
+    'stepsRequired': ItfBool(actual.stepsRequired),
   };
 }
 

@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { compileQuintFile, validateIr } from "../dist/index.js";
+import { isInsideRoot, toProjectRelativePath } from "../dist/quint/project.js";
 import { repoRoot, withTempQuint } from "./helpers.js";
 import {
   assertRunSucceeded,
@@ -447,6 +448,142 @@ test("regression: standalone npm package works outside the monorepo with bundled
       compiledIr.state.map((field) => field.id),
       ["count"],
     );
+  } finally {
+    cleanupTempDir(temp);
+  }
+});
+
+test("regression: toProjectRelativePath handles '..'-prefixed filenames inside root", () => {
+  const root = path.resolve(repoRoot);
+  assert.equal(isInsideRoot(root, path.join(root, "..spec.qnt")), true);
+  assert.equal(toProjectRelativePath(root, path.join(root, "..spec.qnt")), "..spec.qnt");
+  assert.equal(isInsideRoot(root, path.join(root, "..")), false);
+  assert.throws(() => toProjectRelativePath(root, path.join(root, "..", "outside.qnt")));
+});
+
+test("regression: adversarial escaping, shared nondetKey, and core/framework name collisions", () => {
+  const temp = createTempDir("qntgen-adv-e2e-");
+  try {
+    const specDir = path.join(temp, "specs");
+    mkdirSync(specDir, { recursive: true });
+    const specPath = path.join(specDir, "adv_edge.qnt");
+    const moduleName = "adv_edge";
+    const packageName = "adv_edge_test_pkg";
+
+    writeFileSync(
+      specPath,
+      `module adv_edge {
+  type ItfInt = Leaf | Node(int)
+
+  val state = 40
+  val event = 2
+  val a_b = 1
+  val num = 3
+  val price = "$100"
+  val interpolated = "$state"
+
+  def useOuter(aB: int): int = aB + a_b + state + event + num
+
+  var total: int
+  var identical: bool
+  var msg: str
+  var node: ItfInt
+
+  action init = all {
+    total' = 0,
+    identical' = false,
+    msg' = "",
+    node' = Leaf,
+  }
+
+  action act(x: int, y: int): bool = all {
+    x > 0,
+    total' = total + useOuter(x + y),
+    identical' = not(identical),
+    msg' = if (x == 1) price else interpolated,
+    node' = Node(x),
+  }
+
+  action step = any {
+    {
+      nondet a = oneOf(Set(1, 2))
+      act(a, a)
+    }
+  }
+}
+`,
+      "utf8",
+    );
+
+    const ir = compileQuintFile(specPath, { main: moduleName });
+    const validated = validateIr(ir);
+    assert.deepEqual(
+      validated.actions[0].trace.inputs.map((item) => item.nondetKey),
+      ["a", "a"],
+    );
+
+    const packageDir = path.join(temp, "dart_pkg");
+    writeDartPackage(packageDir, packageName);
+    const irPath = path.join(temp, `${moduleName}.ir.json`);
+    writeFileSync(irPath, JSON.stringify(ir, null, 2), "utf8");
+    const gen = runDartGenerator({
+      irPath,
+      outDir: path.join(packageDir, "lib", "generated", moduleName),
+      testOutDir: path.join(packageDir, "test", "generated", moduleName),
+      packageName,
+      cwd: packageDir,
+    });
+    assertRunSucceeded(gen, "dart generate (adversarial e2e)");
+
+    const traceDir = path.join(temp, "traces");
+    const quintMbt = runQuintMbt({
+      specPath,
+      moduleName,
+      traceDir,
+      seed: "0x42",
+      maxSteps: 10,
+      nTraces: 8,
+      maxSamples: 100,
+    });
+    assertRunSucceeded(quintMbt, "quint mbt (adversarial e2e)");
+
+    const mbtTest = runDartTest(packageDir, {
+      testPath: path.join("test", "generated", moduleName, `${moduleName}_mbt_test.dart`),
+      traceDir,
+    });
+    assertRunSucceeded(mbtTest, "dart test (adversarial e2e)");
+
+    const customTestPath = path.join(packageDir, "test", "adv_edge_custom_test.dart");
+    writeFileSync(
+      customTestPath,
+      `import 'package:${packageName}/generated/adv_edge/adv_edge.g.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('evaluates dollar strings, non-shadowing params, and identical field', () {
+    expect(price, r'$100');
+    expect(interpolated, r'$state');
+    expect(useOuter(BigInt.from(2)), BigInt.from(48));
+    const machine = AdvEdgeMachine();
+    final s0 = machine.initial();
+    final r1 = machine.reduce(s0, Act(x: BigInt.one, y: BigInt.one));
+    expect(r1 is Applied, isTrue);
+    final s1 = (r1 as Applied).state;
+    expect(s1.msg, r'$100');
+    expect(s1.identicalValue, isTrue);
+    expect(s1.total, BigInt.from(48));
+    final r2 = machine.reduce(s1, Act(x: BigInt.two, y: BigInt.two));
+    expect((r2 as Applied).state.msg, r'$state');
+  });
+}
+`,
+      "utf8",
+    );
+
+    const analyze = runDartAnalyze(packageDir);
+    assertRunSucceeded(analyze, "dart analyze (adversarial e2e)");
+    const customTest = runDartTest(packageDir, { testPath: path.join("test", "adv_edge_custom_test.dart") });
+    assertRunSucceeded(customTest, "dart test custom (adversarial e2e)");
   } finally {
     cleanupTempDir(temp);
   }

@@ -166,6 +166,8 @@ void main() {
     test('rejects malformed "#bigint" objects', () {
       final badPayloads = [
         '',
+        '-0',
+        '-01',
         '12a',
         '1.5',
         '1e3',

@@ -5,11 +5,14 @@
 // generatorVersion: 0.1.0
 // fingerprint: fd571cf681936095c7b566149ce09ba240e9cba8422d33fa906bd94c565b40b6
 import 'package:parameterized_counter_example/generated/parameterized_counter.g.dart';
-import 'package:qntgen_mbt/qntgen_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 
 final class ParameterizedCounterReplayDriver
     implements
-        ReplayDriver<ParameterizedCounterState, ParameterizedCounterEvent> {
+        qnt_mbt.ReplayDriver<
+          ParameterizedCounterState,
+          ParameterizedCounterEvent
+        > {
   const ParameterizedCounterReplayDriver();
   @override
   String get modelName => 'parameterized_counter';
@@ -19,40 +22,40 @@ final class ParameterizedCounterReplayDriver
   ParameterizedCounterState initial() =>
       const ParameterizedCounterMachine().initial();
   @override
-  ParameterizedCounterEvent decodeEvent(RecordedAction action) {
+  ParameterizedCounterEvent decodeEvent(qnt_mbt.RecordedAction action) {
     switch (action.name) {
       case 'addAmount':
         return AddAmount(
           delta: (() {
-            if (action.requirePick('d') case ItfInt(:final value)) {
+            if (action.requirePick('d') case qnt_mbt.ItfInt(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected integer.');
+            throw qnt_mbt.MbtProtocolException('Expected integer.');
           })(),
         );
       case 'reset':
         return const Reset();
       default:
-        throw MbtProtocolException('Unknown action: ${action.name}');
+        throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
   }
 
   @override
-  ReplayResult<ParameterizedCounterState> apply(
+  qnt_mbt.ReplayResult<ParameterizedCounterState> apply(
     ParameterizedCounterState previous,
     ParameterizedCounterEvent event,
   ) {
     switch (const ParameterizedCounterMachine().reduce(previous, event)) {
       case Applied(:final state):
-        return ReplayApplied(state);
+        return qnt_mbt.ReplayApplied(state);
       case Rejected():
-        return const ReplayRejected();
+        return const qnt_mbt.ReplayRejected();
     }
   }
 
   @override
-  Map<String, ItfValue> snapshot(ParameterizedCounterState actual) => {
-    'total': ItfInt(actual.total),
-    'lastDelta': ItfInt(actual.lastDelta),
+  Map<String, qnt_mbt.ItfValue> snapshot(ParameterizedCounterState actual) => {
+    'total': qnt_mbt.ItfInt(actual.total),
+    'lastDelta': qnt_mbt.ItfInt(actual.lastDelta),
   };
 }

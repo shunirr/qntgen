@@ -549,6 +549,40 @@ void main() {
       );
       expect(fromArgument.mismatches.single.seed, '0x7');
     });
+
+    test('rejects forged states[0] whose actionTaken is not init', () {
+      final forged = ItfTrace(
+        meta: const {},
+        vars: const ['count'],
+        states: [
+          handState(0, 'increment', {'count': ItfInt(BigInt.zero)}),
+        ],
+      );
+      final summary = const MbtRunner().replayTraces(
+        [NamedTrace('forged', forged)],
+        CounterDriver(),
+        expectedActions: const {'increment'},
+        requireCoverage: true,
+      );
+      expect(summary.ok, isFalse);
+      expect(summary.mismatches, hasLength(1));
+      expect(summary.actionCounts['increment'] ?? 0, 0);
+      expect(summary.missingActions, ['increment']);
+    });
+
+    test(
+      'throws ArgumentError when requireCoverage is true without expectedActions',
+      () {
+        expect(
+          () => const MbtRunner().replayTraces(
+            [counterFixture()],
+            CounterDriver(),
+            requireCoverage: true,
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
   });
 
   group('RecordedAction', () {

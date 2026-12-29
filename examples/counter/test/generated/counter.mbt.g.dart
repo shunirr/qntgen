@@ -5,10 +5,10 @@
 // generatorVersion: 0.1.0
 // fingerprint: 397985385f51e37925d23f6928a8dcdbcbf62cfadceefc77ac3ad78d29ab44ee
 import 'package:counter_example/generated/counter.g.dart';
-import 'package:qntgen_mbt/qntgen_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 
 final class CounterReplayDriver
-    implements ReplayDriver<CounterState, CounterEvent> {
+    implements qnt_mbt.ReplayDriver<CounterState, CounterEvent> {
   const CounterReplayDriver();
   @override
   String get modelName => 'counter';
@@ -17,29 +17,32 @@ final class CounterReplayDriver
   @override
   CounterState initial() => const CounterMachine().initial();
   @override
-  CounterEvent decodeEvent(RecordedAction action) {
+  CounterEvent decodeEvent(qnt_mbt.RecordedAction action) {
     switch (action.name) {
       case 'increment':
         return const Increment();
       case 'reset':
         return const Reset();
       default:
-        throw MbtProtocolException('Unknown action: ${action.name}');
+        throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
   }
 
   @override
-  ReplayResult<CounterState> apply(CounterState previous, CounterEvent event) {
+  qnt_mbt.ReplayResult<CounterState> apply(
+    CounterState previous,
+    CounterEvent event,
+  ) {
     switch (const CounterMachine().reduce(previous, event)) {
       case Applied(:final state):
-        return ReplayApplied(state);
+        return qnt_mbt.ReplayApplied(state);
       case Rejected():
-        return const ReplayRejected();
+        return const qnt_mbt.ReplayRejected();
     }
   }
 
   @override
-  Map<String, ItfValue> snapshot(CounterState actual) => {
-    'count': ItfInt(actual.count),
+  Map<String, qnt_mbt.ItfValue> snapshot(CounterState actual) => {
+    'count': qnt_mbt.ItfInt(actual.count),
   };
 }

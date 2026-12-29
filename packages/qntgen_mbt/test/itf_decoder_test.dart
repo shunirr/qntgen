@@ -312,5 +312,44 @@ void main() {
       );
       expect(trace.seed, '0x42');
     });
+
+    test(
+      'rejects malformed "#meta", non-string seed, and unknown top-level keys',
+      () {
+        final nullStateMeta = stateJson(0, 'init', {
+          'count': {'#bigint': '0'},
+        })..['#meta'] = null;
+        expect(
+          () => decodeItfTrace(traceJson(states: [nullStateMeta])),
+          throwsA(isA<ItfDecodeException>()),
+        );
+
+        final nullStateIndex = stateJson(0, 'init', {
+          'count': {'#bigint': '0'},
+        })..['#meta'] = {'index': null};
+        expect(
+          () => decodeItfTrace(traceJson(states: [nullStateIndex])),
+          throwsA(isA<ItfDecodeException>()),
+        );
+
+        final badSeed = traceJson(meta: {'format': 'ITF', 'seed': 42});
+        expect(
+          () => decodeItfTrace(badSeed),
+          throwsA(isA<ItfDecodeException>()),
+        );
+
+        final extraRoot = traceJson()..['mbt::bogus'] = true;
+        expect(
+          () => decodeItfTrace(extraRoot),
+          throwsA(isA<ItfDecodeException>()),
+        );
+
+        final unknownVarMbt = traceJson(vars: ['count', 'mbt::bogus']);
+        expect(
+          () => decodeItfTrace(unknownVarMbt),
+          throwsA(isA<ItfDecodeException>()),
+        );
+      },
+    );
   });
 }

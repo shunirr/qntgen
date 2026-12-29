@@ -40,6 +40,18 @@ function stripYamlComment(line) {
   return line;
 }
 
+function isInsideRoot(root, target) {
+  const resolvedRoot = path.resolve(root);
+  const resolvedTarget = path.resolve(target);
+  const rel = path.relative(resolvedRoot, resolvedTarget);
+  return (
+    rel !== "" &&
+    rel !== ".." &&
+    !rel.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(rel)
+  );
+}
+
 function parseActionsLock(lockPath) {
   const text = readFileSync(lockPath, "utf8");
   const lines = text.split(/\r?\n/);
@@ -74,6 +86,11 @@ function parseActionsLock(lockPath) {
       const wfMatch = line.match(/^ {4}(\S.+):\s*$/);
       if (wfMatch) {
         currentWorkflow = unquoteYamlScalar(wfMatch[1]);
+        if (result.workflows.has(currentWorkflow)) {
+          fail(`actions.lock contains duplicate workflow key ${currentWorkflow}.`);
+          currentWorkflow = null;
+          continue;
+        }
         result.workflows.set(currentWorkflow, []);
         continue;
       }
@@ -88,6 +105,12 @@ function parseActionsLock(lockPath) {
       const depMatch = line.match(/^ {4}(\S.+):\s*$/);
       if (depMatch) {
         currentDep = unquoteYamlScalar(depMatch[1]);
+        if (result.dependencies.has(currentDep)) {
+          fail(`actions.lock contains duplicate dependency key ${currentDep}.`);
+          currentDep = null;
+          inUsesList = false;
+          continue;
+        }
         inUsesList = false;
         result.dependencies.set(currentDep, { uses: [] });
         continue;
@@ -112,6 +135,135 @@ function parseActionsLock(lockPath) {
     }
   }
   return result;
+}
+
+function verifyWorkflowPermissions(relPath, lines) {
+  let inJobs = false;
+  let currentJob = null;
+  let jobIndent = -1;
+  let jobPermissions = null;
+
+  const finalizeJob = () => {
+    if (!currentJob) return;
+    if (!jobPermissions) {
+      fail(`${relPath}: job '${currentJob}' must explicitly declare permissions.`);
+    }
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const cleaned = stripYamlComment(lines[i]);
+    if (!cleaned.trim()) continue;
+    const indent = cleaned.search(/\S/);
+    const trimmed = cleaned.trim();
+
+    if (indent === 0) {
+      finalizeJob();
+      currentJob = null;
+      jobPermissions = null;
+      inJobs = trimmed === "jobs:";
+      continue;
+    }
+    if (!inJobs) continue;
+
+    if (indent === 2 && /^[A-Za-z0-9_-]+:\s*$/.test(trimmed)) {
+      finalizeJob();
+      currentJob = trimmed.slice(0, -1);
+      jobIndent = indent;
+      jobPermissions = null;
+      continue;
+    }
+
+    if (currentJob && indent === jobIndent + 2) {
+      if (trimmed === "permissions:") {
+        jobPermissions = { scopes: new Map(), indent };
+        continue;
+      }
+      const inlinePerm = trimmed.match(/^permissions:\s*(.+)$/);
+      if (inlinePerm) {
+        if (inlinePerm[1].trim() === "{}") {
+          jobPermissions = { scopes: new Map(), indent, closed: true };
+        } else {
+          fail(`${relPath}:${i + 1}: job '${currentJob}' uses unsafe inline permissions '${inlinePerm[1]}'.`);
+          jobPermissions = { scopes: new Map(), indent, closed: true };
+        }
+        continue;
+      }
+      if (jobPermissions && indent <= jobPermissions.indent) {
+        // Done parsing permissions block.
+        jobPermissions = { ...jobPermissions, closed: true };
+      }
+    }
+
+    if (jobPermissions && !jobPermissions.closed && indent > jobPermissions.indent) {
+      if (indent !== jobPermissions.indent + 2) {
+        fail(`${relPath}:${i + 1}: job '${currentJob}' permissions must use a flat mapping.`);
+        continue;
+      }
+      const scopeMatch = trimmed.match(/^([a-z-]+):\s*(.+)$/);
+      if (!scopeMatch) {
+        fail(`${relPath}:${i + 1}: job '${currentJob}' has malformed permissions mapping.`);
+        continue;
+      }
+      const scope = scopeMatch[1];
+      const level = unquoteYamlScalar(scopeMatch[2]);
+      jobPermissions.scopes.set(scope, level);
+      if (scope !== "contents" || level !== "read") {
+        fail(`${relPath}:${i + 1}: job '${currentJob}' permission '${scope}: ${level}' is disallowed; only 'contents: read' is permitted.`);
+      }
+    }
+  }
+  finalizeJob();
+}
+
+function verifyCheckoutPersistCredentialsFalse(relPath, lines, usesLineIndex) {
+  const usesIndent = lines[usesLineIndex].search(/\S/);
+  let inWith = false;
+  let withIndent = -1;
+  let withChildIndent = -1;
+  let persistValueCount = 0;
+  let persistIsFalse = false;
+  const finishWithBlock = () => {
+    if (persistValueCount === 1 && persistIsFalse) return true;
+    fail(`${relPath}:${usesLineIndex + 1}: actions/checkout must set 'persist-credentials: false' exactly once as a direct child of 'with:'.`);
+    return false;
+  };
+  for (let j = usesLineIndex + 1; j < lines.length; j += 1) {
+    const cleaned = stripYamlComment(lines[j]);
+    if (!cleaned.trim()) continue;
+    const nextIndent = cleaned.search(/\S/);
+    const trimmed = cleaned.trim();
+    if (nextIndent < usesIndent || (nextIndent <= usesIndent && trimmed.startsWith("-"))) {
+      break;
+    }
+    if (nextIndent === usesIndent) {
+      if (inWith && !finishWithBlock()) return false;
+      if (trimmed === "with:") {
+        inWith = true;
+        withIndent = nextIndent;
+        withChildIndent = -1;
+        persistValueCount = 0;
+        persistIsFalse = false;
+      } else {
+        inWith = false;
+      }
+      continue;
+    }
+    if (inWith && nextIndent > withIndent) {
+      if (withChildIndent === -1) withChildIndent = nextIndent;
+      if (nextIndent === withChildIndent) {
+        const persistMatch = trimmed.match(/^persist-credentials:\s*(.+)$/);
+        if (persistMatch) {
+          persistValueCount += 1;
+          persistIsFalse = unquoteYamlScalar(persistMatch[1]) === "false";
+        }
+      }
+    }
+  }
+  if (inWith && finishWithBlock()) return true;
+  if (!inWith) {
+    fail(`${relPath}:${usesLineIndex + 1}: actions/checkout must specify 'persist-credentials: false' inside 'with:'.`);
+  }
+  return false;
 }
 
 function verifyGitHubActions() {
@@ -146,6 +298,9 @@ function verifyGitHubActions() {
   }
 
   for (const [depKey, meta] of lock.dependencies.entries()) {
+    if (!meta.ref || meta.ref.trim().length === 0) {
+      fail(`actions.lock dependency ${depKey} is missing the upstream ref associated with its SHA pin.`);
+    }
     if (!/^sha1-[0-9a-f]{40}$/.test(meta.commit ?? "")) {
       fail(`actions.lock dependency ${depKey} has invalid commit SHA: ${meta.commit ?? "<missing>"}`);
     }
@@ -171,6 +326,7 @@ function verifyGitHubActions() {
     if (/^\s*pull_request_target\s*:/m.test(content)) {
       fail(`${relPath}: forbidden dangerous trigger 'pull_request_target'.`);
     }
+    verifyWorkflowPermissions(relPath, lines);
 
     const lockedForWorkflow = lock.workflows.get(relPath);
     if (!lockedForWorkflow) {
@@ -180,11 +336,27 @@ function verifyGitHubActions() {
     const usedRefs = [];
     for (let i = 0; i < lines.length; i += 1) {
       const cleaned = stripYamlComment(lines[i]);
+      const imageMatch = cleaned.match(/^\s*image:\s*(.+?)\s*$/);
+      if (imageMatch) {
+        const img = unquoteYamlScalar(imageMatch[1]);
+        if (!/@sha256:[0-9a-f]{64}$/.test(img)) {
+          fail(`${relPath}:${i + 1}: container/service image '${img}' must pin a sha256 digest.`);
+        }
+      }
+
       const usesMatch = cleaned.match(/^\s*(?:-\s*)?uses:\s*(.+?)\s*$/);
       if (!usesMatch) continue;
       const ref = unquoteYamlScalar(usesMatch[1]);
-      if (ref.startsWith("./") || ref.startsWith("$/") || ref.startsWith("docker://")) {
-        if (ref.startsWith("docker://") && !/@sha256:[0-9a-f]{64}$/.test(ref)) {
+      if (ref.startsWith("./")) {
+        fail(`${relPath}:${i + 1}: unpinned local action '${ref}' is disallowed (actions.lock does not lock './').`);
+        continue;
+      }
+      if (ref.startsWith("$/")) {
+        fail(`${relPath}:${i + 1}: repository-local action '${ref}' is unexpected without audit.`);
+        continue;
+      }
+      if (ref.startsWith("docker://")) {
+        if (!/@sha256:[0-9a-f]{64}$/.test(ref)) {
           fail(`${relPath}:${i + 1}: docker action ${ref} must pin a sha256 digest.`);
         }
         continue;
@@ -192,21 +364,7 @@ function verifyGitHubActions() {
       usedRefs.push({ ref, line: i + 1 });
 
       if (ref.startsWith("actions/checkout@")) {
-        let foundPersistFalse = false;
-        const usesIndent = lines[i].search(/\S/);
-        for (let j = i + 1; j < lines.length; j += 1) {
-          const nextLine = lines[j];
-          if (!nextLine.trim() || nextLine.trim().startsWith("#")) continue;
-          const nextIndent = nextLine.search(/\S/);
-          if (nextIndent < usesIndent || /^\s*-\s/.test(nextLine)) break;
-          if (/^\s*persist-credentials:\s*false\s*(?:#.*)?$/.test(nextLine)) {
-            foundPersistFalse = true;
-            break;
-          }
-        }
-        if (!foundPersistFalse) {
-          fail(`${relPath}:${i + 1}: actions/checkout must specify 'persist-credentials: false'.`);
-        }
+        verifyCheckoutPersistCredentialsFalse(relPath, lines, i);
       }
     }
 
@@ -238,20 +396,79 @@ function verifyGitHubActions() {
   return { workflows: workflowFiles.length, lockedDeps: lockedDepKeys.size };
 }
 
+function parseNpmrcStrict(npmrcPath) {
+  const entries = new Map();
+  const lines = readFileSync(npmrcPath, "utf8").split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith(";")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) {
+      fail(`.npmrc:${i + 1}: malformed config line '${trimmed}'.`);
+      continue;
+    }
+    const key = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim();
+    if (key.endsWith(":registry")) {
+      fail(`.npmrc:${i + 1}: scoped registry override '${key}' is disallowed.`);
+    }
+    if (entries.has(key)) {
+      fail(`.npmrc:${i + 1}: duplicate key '${key}' is disallowed.`);
+    }
+    entries.set(key, value);
+  }
+  return entries;
+}
+
+function verifyPackageJsonManifest(relPath, pkg, { isPublishable }) {
+  for (const section of ["dependencies", "peerDependencies", "devDependencies", "optionalDependencies"]) {
+    for (const [dep, spec] of Object.entries(pkg[section] ?? {})) {
+      if (!/^\d+\.\d+\.\d+$/.test(String(spec))) {
+        fail(`${relPath}: ${section}.${dep} must be an exact version (found ${spec}).`);
+      }
+    }
+  }
+  for (const hook of ["preinstall", "install", "postinstall", "prepare", "prepack"]) {
+    if (pkg.scripts?.[hook]) {
+      fail(`${relPath}: unexpected package lifecycle script '${hook}'.`);
+    }
+  }
+  const expectedOverrides = relPath === "package.json" ? { tar: "8.2.3" } : {};
+  const overrides = pkg.pnpm?.overrides ?? {};
+  if (JSON.stringify(Object.fromEntries(Object.entries(overrides).sort())) !== JSON.stringify(expectedOverrides)) {
+    fail(`${relPath}: pnpm.overrides must exactly match the reviewed security overrides.`);
+  }
+  if (pkg.pnpm?.patchedDependencies && Object.keys(pkg.pnpm.patchedDependencies).length > 0) {
+    fail(`${relPath}: unexpected pnpm.patchedDependencies entries.`);
+  }
+  if (isPublishable) {
+    const pkgDir = path.dirname(path.join(repoRoot, relPath));
+    if (!existsSync(path.join(pkgDir, "LICENSE"))) {
+      fail(`${relPath}: publishable npm package directory must contain LICENSE.`);
+    }
+    if (!existsSync(path.join(pkgDir, "README.md"))) {
+      fail(`${relPath}: publishable npm package directory must contain README.md.`);
+    }
+    if (!pkg.repository?.url || !String(pkg.repository.url).includes("github.com/shunirr/qntgen")) {
+      fail(`${relPath}: publishable npm package must declare repository.url for provenance.`);
+    }
+  }
+}
+
 function verifyNodeAndPnpm() {
   const npmrcPath = path.join(repoRoot, ".npmrc");
   if (!existsSync(npmrcPath)) {
     fail("Missing .npmrc at repository root.");
   } else {
-    const npmrc = readFileSync(npmrcPath, "utf8");
-    if (!/^ignore-dep-scripts=true$/m.test(npmrc)) {
-      fail(".npmrc must enforce ignore-dep-scripts=true.");
+    const npmrc = parseNpmrcStrict(npmrcPath);
+    if (npmrc.get("ignore-dep-scripts") !== "true") {
+      fail(`.npmrc must set ignore-dep-scripts=true (got ${npmrc.get("ignore-dep-scripts") ?? "<unset>"}).`);
     }
-    if (!/^frozen-lockfile=true$/m.test(npmrc)) {
-      fail(".npmrc must enforce frozen-lockfile=true.");
+    if (npmrc.get("frozen-lockfile") !== "true") {
+      fail(`.npmrc must set frozen-lockfile=true (got ${npmrc.get("frozen-lockfile") ?? "<unset>"}).`);
     }
-    if (!/^registry=https:\/\/registry\.npmjs\.org\/$/m.test(npmrc)) {
-      fail(".npmrc must pin registry=https://registry.npmjs.org/.");
+    if (npmrc.get("registry") !== "https://registry.npmjs.org/") {
+      fail(`.npmrc must pin registry=https://registry.npmjs.org/ (got ${npmrc.get("registry") ?? "<unset>"}).`);
     }
   }
 
@@ -262,17 +479,12 @@ function verifyNodeAndPnpm() {
   if (rootPkg.devDependencies?.["@informalsystems/quint"] !== "0.35.1") {
     fail("Root package.json must pin @informalsystems/quint to exact 0.35.1.");
   }
+  verifyPackageJsonManifest("package.json", rootPkg, { isPublishable: false });
 
   const qntgenPkg = JSON.parse(
     readFileSync(path.join(repoRoot, "packages", "qntgen", "package.json"), "utf8"),
   );
-  for (const section of ["dependencies", "peerDependencies", "devDependencies"]) {
-    for (const [dep, spec] of Object.entries(qntgenPkg[section] ?? {})) {
-      if (!/^\d+\.\d+\.\d+$/.test(spec)) {
-        fail(`packages/qntgen/package.json ${section}.${dep} must be an exact version (found ${spec}).`);
-      }
-    }
-  }
+  verifyPackageJsonManifest("packages/qntgen/package.json", qntgenPkg, { isPublishable: true });
 
   const pnpmLockPath = path.join(repoRoot, "pnpm-lock.yaml");
   if (!existsSync(pnpmLockPath)) {
@@ -281,71 +493,98 @@ function verifyNodeAndPnpm() {
   }
 
   const pnpmLines = readFileSync(pnpmLockPath, "utf8").split(/\r?\n/);
-  let inPackages = false;
+  let topSection = null;
   let currentPkg = null;
-  let currentHasIntegrity = false;
+  let currentPkgLines = [];
   let pkgCount = 0;
+  const lockOverrides = new Map();
 
   const finalizePkg = () => {
-    if (currentPkg && !currentHasIntegrity) {
+    if (!currentPkg) return;
+    const block = currentPkgLines.join("\n");
+    if (!/integrity:\s*sha(?:256|384|512)-[A-Za-z0-9+/=]+/.test(block)) {
       fail(`pnpm-lock.yaml package '${currentPkg}' is missing cryptographic resolution.integrity hash.`);
+    }
+    if (/\btarball\s*:/.test(block)) {
+      fail(`pnpm-lock.yaml package '${currentPkg}' uses custom tarball resolution.`);
     }
   };
 
   for (const line of pnpmLines) {
-    if (/^packages:\s*$/.test(line)) {
-      inPackages = true;
-      continue;
-    }
-    if (inPackages && /^[a-zA-Z0-9_-]+:\s*/.test(line)) {
-      finalizePkg();
-      currentPkg = null;
-      inPackages = false;
-      continue;
-    }
-    if (!inPackages) continue;
-    if (!line.trim()) continue;
-
-    const pkgMatch = line.match(/^ {2}(.+):\s*$/);
-    if (pkgMatch) {
-      finalizePkg();
-      currentPkg = pkgMatch[1];
-      currentHasIntegrity = false;
-      pkgCount += 1;
-      continue;
-    }
-
-    if (currentPkg) {
-      if (/^\s+resolution:.*integrity:\s*sha(?:256|384|512)-[A-Za-z0-9+/=]+/.test(line)) {
-        currentHasIntegrity = true;
+    if (/^[a-zA-Z0-9_-]+:\s*/.test(line)) {
+      if (topSection === "packages") {
+        finalizePkg();
+        currentPkg = null;
+        currentPkgLines = [];
       }
-      if (/^\s+resolution:.*tarball:/.test(line)) {
-        fail(`pnpm-lock.yaml package '${currentPkg}' uses custom tarball resolution.`);
+      topSection = line.split(":")[0];
+      if (topSection === "patchedDependencies") {
+        fail(`pnpm-lock.yaml top-level '${topSection}' section is disallowed without audit.`);
+      }
+      continue;
+    }
+
+    if (topSection === "packages") {
+      if (!line.trim()) continue;
+      const pkgMatch = line.match(/^ {2}(\S.+):\s*$/);
+      if (pkgMatch) {
+        finalizePkg();
+        currentPkg = pkgMatch[1];
+        currentPkgLines = [];
+        pkgCount += 1;
+        continue;
+      }
+      if (currentPkg) {
+        currentPkgLines.push(line);
+      }
+    } else if (topSection === "snapshots") {
+      if (/\btarball\s*:/.test(line)) {
+        fail(`pnpm-lock.yaml snapshots section contains custom tarball override: ${line.trim()}`);
+      }
+    } else if (topSection === "overrides" && line.trim()) {
+      const overrideMatch = line.match(/^ {2}([^\s:]+):\s*(\S.*?)\s*$/);
+      if (!overrideMatch) {
+        fail(`pnpm-lock.yaml has malformed security overrides entry: ${line.trim()}`);
+      } else {
+        const [, name, version] = overrideMatch;
+        if (lockOverrides.has(name)) {
+          fail(`pnpm-lock.yaml has duplicate override '${name}'.`);
+        }
+        lockOverrides.set(name, version);
       }
     }
   }
-  finalizePkg();
+  if (topSection === "packages") {
+    finalizePkg();
+  }
 
   if (pkgCount === 0) {
     fail("pnpm-lock.yaml contains zero resolved packages.");
+  }
+  if (lockOverrides.size !== 1 || lockOverrides.get("tar") !== "8.2.3") {
+    fail("pnpm-lock.yaml overrides must exactly pin tar to the reviewed patched release 8.2.3.");
   }
 
   if (process.version !== "v24.16.0") {
     fail(`Node.js version must be v24.16.0 (found ${process.version}).`);
   }
-  const pnpmVersion = execFileSync("pnpm", ["--version"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  }).trim();
-  if (pnpmVersion !== "9.15.1") {
-    fail(`pnpm version must be 9.15.1 (found ${pnpmVersion}).`);
-  }
-  const quintVersion = execFileSync("pnpm", ["exec", "quint", "--version"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  }).trim();
-  if (quintVersion !== "0.35.1") {
-    fail(`@informalsystems/quint version must be 0.35.1 (found ${quintVersion}).`);
+  try {
+    const pnpmVersion = execFileSync("pnpm", ["--version"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    }).trim();
+    if (pnpmVersion !== "9.15.1") {
+      fail(`pnpm version must be 9.15.1 (found ${pnpmVersion}).`);
+    }
+    const quintVersion = execFileSync("pnpm", ["exec", "quint", "--version"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    }).trim();
+    if (quintVersion !== "0.35.1") {
+      fail(`@informalsystems/quint version must be 0.35.1 (found ${quintVersion}).`);
+    }
+  } catch (error) {
+    fail(`Failed to run pnpm/quint toolchain verification: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   return { npmPackages: pkgCount };
@@ -353,21 +592,47 @@ function verifyNodeAndPnpm() {
 
 function findDartPackageDirs() {
   const dirs = [];
-  for (const parent of ["packages", "examples", "tests"]) {
-    const parentPath = path.join(repoRoot, parent);
-    if (!existsSync(parentPath)) continue;
-    for (const entry of readdirSync(parentPath, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const candidate = path.join(parentPath, entry.name);
-      if (existsSync(path.join(candidate, "pubspec.yaml"))) {
-        dirs.push(path.relative(repoRoot, candidate));
+  const skip = new Set(["node_modules", ".dart_tool", ".fvm", "build", "dist", ".git"]);
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink() || skip.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.name === "pubspec.yaml") {
+        dirs.push(path.relative(repoRoot, dir) || ".");
       }
     }
-  }
-  if (existsSync(path.join(repoRoot, "specs", "pubspec.yaml"))) {
-    dirs.push("specs");
-  }
+  };
+  walk(repoRoot);
   return dirs.sort();
+}
+
+function verifyPubspecYaml(relDir) {
+  const pubspecPath = path.join(repoRoot, relDir, "pubspec.yaml");
+  const lines = readFileSync(pubspecPath, "utf8").split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const cleaned = stripYamlComment(lines[i]);
+    if (!cleaned.trim()) continue;
+    const indent = cleaned.search(/\S/);
+    const trimmed = cleaned.trim();
+    if (indent === 0 && /^dependency_overrides\s*:/.test(trimmed)) {
+      fail(`${relDir}/pubspec.yaml:${i + 1}: dependency_overrides is disallowed.`);
+    }
+    if (/^git\s*:/.test(trimmed)) {
+      fail(`${relDir}/pubspec.yaml:${i + 1}: git dependency is disallowed.`);
+    }
+    if (/^hosted\s*:/.test(trimmed)) {
+      const val = trimmed.replace(/^hosted\s*:\s*/, "");
+      if (val && unquoteYamlScalar(val) !== "https://pub.dev") {
+        fail(`${relDir}/pubspec.yaml:${i + 1}: custom hosted registry '${val}' is disallowed.`);
+      }
+    }
+    const urlMatch = trimmed.match(/^url\s*:\s*(.+)$/);
+    if (urlMatch && unquoteYamlScalar(urlMatch[1]) !== "https://pub.dev") {
+      fail(`${relDir}/pubspec.yaml:${i + 1}: custom hosted url '${urlMatch[1]}' is disallowed.`);
+    }
+  }
 }
 
 function verifyDartPackages() {
@@ -381,26 +646,35 @@ function verifyDartPackages() {
     }
   }
 
-  let dartVersion;
+  let dartVersion = null;
   try {
     dartVersion = execFileSync("fvm", ["dart", "--version"], {
       cwd: repoRoot,
       encoding: "utf8",
     }).trim();
   } catch {
-    dartVersion = execFileSync("dart", ["--version"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    }).trim();
+    try {
+      dartVersion = execFileSync("dart", ["--version"], {
+        cwd: repoRoot,
+        encoding: "utf8",
+      }).trim();
+    } catch (error) {
+      fail(`Unable to run 'fvm dart --version' or 'dart --version': ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
-  if (!dartVersion.includes("Dart SDK version: 3.9.2 ")) {
+  if (dartVersion !== null && !dartVersion.includes("Dart SDK version: 3.9.2 ")) {
     fail(`Dart SDK version must be 3.9.2 (found ${dartVersion}).`);
   }
 
   const dirs = findDartPackageDirs();
+  if (dirs.length === 0) {
+    fail("No Dart pubspec.yaml packages found.");
+  }
   let lockEntries = 0;
 
   for (const relDir of dirs) {
+    verifyPubspecYaml(relDir);
+
     const lockPath = path.join(repoRoot, relDir, "pubspec.lock");
     if (!existsSync(lockPath)) {
       fail(`${relDir}/pubspec.lock is missing (all packages must commit SHA-256 lockfiles).`);
@@ -422,11 +696,13 @@ function verifyDartPackages() {
         if (meta.url !== "https://pub.dev") {
           fail(`${relDir}/pubspec.lock '${currentPkg}' uses non-pub.dev hosted url '${meta.url}'.`);
         }
-      } else if (meta.source === "git") {
-        if (!/^[0-9a-f]{40}$/.test(meta.resolvedRef ?? "")) {
-          fail(`${relDir}/pubspec.lock '${currentPkg}' git dependency must pin 40-hex resolved-ref.`);
+      } else if (meta.source === "path") {
+        if (!meta.path || !isInsideRoot(repoRoot, path.resolve(repoRoot, relDir, meta.path))) {
+          fail(`${relDir}/pubspec.lock '${currentPkg}' path dependency '${meta.path ?? "<missing>"}' escapes repository root.`);
         }
-      } else if (meta.source !== "path" && meta.source !== "sdk") {
+      } else if (meta.source === "git") {
+        fail(`${relDir}/pubspec.lock '${currentPkg}' uses disallowed git dependency.`);
+      } else if (meta.source !== "sdk") {
         fail(`${relDir}/pubspec.lock '${currentPkg}' has unsupported source '${meta.source}'.`);
       }
     };
@@ -459,6 +735,8 @@ function verifyDartPackages() {
       if (shaMatch) meta.sha256 = unquoteYamlScalar(shaMatch[1]);
       const urlMatch = line.match(/^ {6}url:\s*(.+?)\s*$/);
       if (urlMatch) meta.url = unquoteYamlScalar(urlMatch[1]);
+      const pathMatch = line.match(/^ {6}path:\s*(.+?)\s*$/);
+      if (pathMatch) meta.path = unquoteYamlScalar(pathMatch[1]);
       const refMatch = line.match(/^ {6}resolved-ref:\s*(.+?)\s*$/);
       if (refMatch) meta.resolvedRef = unquoteYamlScalar(refMatch[1]);
     }

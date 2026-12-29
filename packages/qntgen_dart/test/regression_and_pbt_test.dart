@@ -142,6 +142,251 @@ void main() {
     test('E2E variant action parameter decodes through Quint MBT', () async {
       await _runVariantActionParameterE2e();
     });
+
+    test(
+      'recursive named variant type compiles and runs with includeMbt',
+      () async {
+        await _ensureTempPackage();
+        final treeIr = _baseIr(
+          module: 'treemod',
+          types: [
+            {
+              'kind': 'variant',
+              'id': 'Tree',
+              'name': 'Tree',
+              'cases': [
+                {'tag': 'Leaf', 'payload': _unitType()},
+                {'tag': 'Branch', 'payload': _refType('Tree')},
+              ],
+            },
+          ],
+          definitions: [],
+          state: [
+            {
+              'id': 'tree',
+              'name': 'tree',
+              'type': _refType('Tree'),
+              'traceKey': 'tree',
+            },
+          ],
+          initial: [
+            _assign('tree', {
+              'kind': 'variant',
+              'type': _refType('Tree'),
+              'tag': 'Leaf',
+              'payload': _unitLit(),
+            }),
+          ],
+          actions: [
+            {
+              'id': 'wrap',
+              'name': 'wrap',
+              'parameters': [
+                {'id': 'sub', 'name': 'sub', 'type': _refType('Tree')},
+              ],
+              'guard': _boolLit(true),
+              'updates': [
+                _assign('tree', {
+                  'kind': 'variant',
+                  'type': _refType('Tree'),
+                  'tag': 'Branch',
+                  'payload': {
+                    'kind': 'paramRef',
+                    'type': _refType('Tree'),
+                    'id': 'sub',
+                  },
+                }),
+              ],
+              'trace': {
+                'actionName': 'wrap',
+                'inputs': [
+                  {'parameterId': 'sub', 'nondetKey': 'sub'},
+                ],
+              },
+            },
+          ],
+        );
+        _writeModule(
+          const QuintDartGenerator().generate(treeIr, includeMbt: true),
+          _regressionDir(),
+        );
+        await _expectAnalyzerClean(
+          'treemod.g.dart',
+          'gen_regression/treemod.g.dart',
+        );
+        await _expectAnalyzerClean(
+          'treemod.mbt.g.dart',
+          'gen_regression/treemod.mbt.g.dart',
+        );
+      },
+    );
+
+    test('IrLoader accepts shared nondetKey across action parameters', () {
+      final sharedIr = _baseIr(
+        module: 'sharedkey',
+        types: [],
+        definitions: [],
+        state: [_intFieldType('total', 'total', 'total')],
+        initial: [_assign('total', _intLit('0'))],
+        actions: [
+          {
+            'id': 'addPair',
+            'name': 'addPair',
+            'parameters': [
+              {'id': 'x', 'name': 'x', 'type': _intType()},
+              {'id': 'y', 'name': 'y', 'type': _intType()},
+            ],
+            'guard': _boolLit(true),
+            'updates': [
+              _assign('total', {
+                'kind': 'binary',
+                'type': _intType(),
+                'op': 'add',
+                'left': {'kind': 'paramRef', 'type': _intType(), 'id': 'x'},
+                'right': {'kind': 'paramRef', 'type': _intType(), 'id': 'y'},
+              }),
+            ],
+            'trace': {
+              'actionName': 'addPair',
+              'inputs': [
+                {'parameterId': 'x', 'nondetKey': 'a'},
+                {'parameterId': 'y', 'nondetKey': 'a'},
+              ],
+            },
+          },
+        ],
+      );
+      expect(
+        const IrLoader().loadString(jsonEncode(sharedIr))['module'],
+        'sharedkey',
+      );
+    });
+
+    test(
+      'escapes dollar signs and avoids identical/int/bool/state shadowing in generated Dart',
+      () async {
+        await _ensureTempPackage();
+        final coreNameIr = _baseIr(
+          module: 'corenames',
+          types: [
+            {
+              'kind': 'variant',
+              'id': 'ItfInt',
+              'name': 'ItfInt',
+              'cases': [
+                {'tag': 'Leaf', 'payload': _unitType()},
+              ],
+            },
+          ],
+          definitions: [
+            {
+              'kind': 'val',
+              'id': 'd_int',
+              'name': 'int',
+              'type': _intType(),
+              'value': _intLit('7'),
+            },
+            {
+              'kind': 'val',
+              'id': 'd_bool',
+              'name': 'bool',
+              'type': _boolType(),
+              'value': _boolLit(true),
+            },
+            {
+              'kind': 'val',
+              'id': 'd_state',
+              'name': 'state',
+              'type': _intType(),
+              'value': _intLit('3'),
+            },
+            {
+              'kind': 'val',
+              'id': 'd_msg',
+              'name': 'dollarMsg',
+              'type': _strType(),
+              'value': {
+                'kind': 'string',
+                'type': _strType(),
+                'value': r'$100 $state',
+              },
+            },
+          ],
+          state: [
+            {
+              'id': 'identical',
+              'name': 'identical',
+              'type': _boolType(),
+              'traceKey': 'identical',
+            },
+            _intFieldType('total', 'total', 'total'),
+            {
+              'id': 'tagval',
+              'name': 'tagval',
+              'type': _refType('ItfInt'),
+              'traceKey': 'tagval',
+            },
+          ],
+          initial: [
+            _assign('identical', {
+              'kind': 'defRef',
+              'type': _boolType(),
+              'id': 'd_bool',
+            }),
+            _assign('total', {
+              'kind': 'defRef',
+              'type': _intType(),
+              'id': 'd_state',
+            }),
+            _assign('tagval', {
+              'kind': 'variant',
+              'type': _refType('ItfInt'),
+              'tag': 'Leaf',
+              'payload': _unitLit(),
+            }),
+          ],
+          actions: [
+            _noArgAction(
+              id: 'step',
+              name: 'step',
+              guard: _boolLit(true),
+              updates: [
+                _assign('identical', _boolLit(false)),
+                _assign('total', {
+                  'kind': 'binary',
+                  'type': _intType(),
+                  'op': 'add',
+                  'left': {'kind': 'defRef', 'type': _intType(), 'id': 'd_int'},
+                  'right': {
+                    'kind': 'defRef',
+                    'type': _intType(),
+                    'id': 'd_state',
+                  },
+                }),
+                _assign('tagval', {
+                  'kind': 'variant',
+                  'type': _refType('ItfInt'),
+                  'tag': 'Leaf',
+                  'payload': _unitLit(),
+                }),
+              ],
+            ),
+          ],
+        );
+        _writeModule(
+          const QuintDartGenerator().generate(coreNameIr, includeMbt: true),
+          _regressionDir(),
+        );
+        await _expectAnalyzerClean(
+          'corenames.g.dart',
+          'gen_regression/corenames.g.dart',
+        );
+        await _expectAnalyzerClean(
+          'corenames.mbt.g.dart',
+          'gen_regression/corenames.mbt.g.dart',
+        );
+      },
+    );
   });
 
   group('PBT: identifier sanitizer (seed 0x51a7)', () {

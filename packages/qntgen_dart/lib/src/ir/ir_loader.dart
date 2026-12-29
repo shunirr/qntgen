@@ -1107,7 +1107,6 @@ void _checkTrace(IrObject action, String path) {
       .map((item) => _string(item['id'], '$path.parameters.id'))
       .toSet();
   final boundParameters = <String>{};
-  final nondetKeys = <String>{};
   for (var i = 0; i < inputs.length; i++) {
     final inputPath = '$path.trace.inputs[$i]';
     final input = _object(inputs[i], inputPath);
@@ -1121,7 +1120,7 @@ void _checkTrace(IrObject action, String path) {
       input['parameterId'],
       '$inputPath.parameterId',
     );
-    final nondetKey = _nonEmpty(input['nondetKey'], '$inputPath.nondetKey');
+    _nonEmpty(input['nondetKey'], '$inputPath.nondetKey');
     if (!parameterIds.contains(parameterId))
       _fail(
         'unknown_trace_parameter',
@@ -1133,12 +1132,6 @@ void _checkTrace(IrObject action, String path) {
         'duplicate_trace_parameter',
         '$inputPath.parameterId',
         'Parameter "$parameterId" is bound more than once.',
-      );
-    if (!nondetKeys.add(nondetKey))
-      _fail(
-        'duplicate_nondet_key',
-        '$inputPath.nondetKey',
-        'Nondeterministic key "$nondetKey" is bound more than once.',
       );
   }
   if (boundParameters.length != parameterIds.length) {

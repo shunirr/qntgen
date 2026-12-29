@@ -5,10 +5,10 @@
 // generatorVersion: 0.1.0
 // fingerprint: c5974ed49d72d4d5d01180aef5d7e36711cc40fe962f70bc961d12b5994606f1
 import 'package:turnstile_example/generated/turnstile.g.dart';
-import 'package:qntgen_mbt/qntgen_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 
 final class TurnstileReplayDriver
-    implements ReplayDriver<TurnstileState, TurnstileEvent> {
+    implements qnt_mbt.ReplayDriver<TurnstileState, TurnstileEvent> {
   const TurnstileReplayDriver();
   @override
   String get modelName => 'turnstile';
@@ -17,7 +17,7 @@ final class TurnstileReplayDriver
   @override
   TurnstileState initial() => const TurnstileMachine().initial();
   @override
-  TurnstileEvent decodeEvent(RecordedAction action) {
+  TurnstileEvent decodeEvent(qnt_mbt.RecordedAction action) {
     switch (action.name) {
       case 'coin':
         return const Coin();
@@ -26,26 +26,26 @@ final class TurnstileReplayDriver
       case 'noop':
         return const Noop();
       default:
-        throw MbtProtocolException('Unknown action: ${action.name}');
+        throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
   }
 
   @override
-  ReplayResult<TurnstileState> apply(
+  qnt_mbt.ReplayResult<TurnstileState> apply(
     TurnstileState previous,
     TurnstileEvent event,
   ) {
     switch (const TurnstileMachine().reduce(previous, event)) {
       case Applied(:final state):
-        return ReplayApplied(state);
+        return qnt_mbt.ReplayApplied(state);
       case Rejected():
-        return const ReplayRejected();
+        return const qnt_mbt.ReplayRejected();
     }
   }
 
   @override
-  Map<String, ItfValue> snapshot(TurnstileState actual) => {
-    'locked': ItfBool(actual.locked),
-    'coins': ItfInt(actual.coins),
+  Map<String, qnt_mbt.ItfValue> snapshot(TurnstileState actual) => {
+    'locked': qnt_mbt.ItfBool(actual.locked),
+    'coins': qnt_mbt.ItfInt(actual.coins),
   };
 }

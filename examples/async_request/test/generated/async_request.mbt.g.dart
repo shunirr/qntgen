@@ -5,10 +5,10 @@
 // generatorVersion: 0.1.0
 // fingerprint: ff97ca729d5c259196a489b30123076f3c568a1c46e39990a3d9d91199332a39
 import 'package:async_request_example/generated/async_request.g.dart';
-import 'package:qntgen_mbt/qntgen_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 
 final class AsyncRequestReplayDriver
-    implements ReplayDriver<AsyncRequestState, AsyncRequestEvent> {
+    implements qnt_mbt.ReplayDriver<AsyncRequestState, AsyncRequestEvent> {
   const AsyncRequestReplayDriver();
   @override
   String get modelName => 'async_request';
@@ -22,70 +22,80 @@ final class AsyncRequestReplayDriver
   @override
   AsyncRequestState initial() => const AsyncRequestMachine().initial();
   @override
-  AsyncRequestEvent decodeEvent(RecordedAction action) {
+  AsyncRequestEvent decodeEvent(qnt_mbt.RecordedAction action) {
     switch (action.name) {
       case 'startRequest':
         return const StartRequest();
       case 'receiveSuccess':
         return ReceiveSuccess(
           gen: (() {
-            if (action.requirePick('g') case ItfInt(:final value)) {
+            if (action.requirePick('g') case qnt_mbt.ItfInt(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected integer.');
+            throw qnt_mbt.MbtProtocolException('Expected integer.');
           })(),
           body: (() {
-            if (action.requirePick('b') case ItfString(:final value)) {
+            if (action.requirePick('b') case qnt_mbt.ItfString(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected string.');
+            throw qnt_mbt.MbtProtocolException('Expected string.');
           })(),
         );
       case 'receiveFailure':
         return ReceiveFailure(
           gen: (() {
-            if (action.requirePick('g') case ItfInt(:final value)) {
+            if (action.requirePick('g') case qnt_mbt.ItfInt(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected integer.');
+            throw qnt_mbt.MbtProtocolException('Expected integer.');
           })(),
           err: (() {
-            if (action.requirePick('e') case ItfString(:final value)) {
+            if (action.requirePick('e') case qnt_mbt.ItfString(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected string.');
+            throw qnt_mbt.MbtProtocolException('Expected string.');
           })(),
         );
       case 'reset':
         return const Reset();
       default:
-        throw MbtProtocolException('Unknown action: ${action.name}');
+        throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
   }
 
   @override
-  ReplayResult<AsyncRequestState> apply(
+  qnt_mbt.ReplayResult<AsyncRequestState> apply(
     AsyncRequestState previous,
     AsyncRequestEvent event,
   ) {
     switch (const AsyncRequestMachine().reduce(previous, event)) {
       case Applied(:final state):
-        return ReplayApplied(state);
+        return qnt_mbt.ReplayApplied(state);
       case Rejected():
-        return const ReplayRejected();
+        return const qnt_mbt.ReplayRejected();
     }
   }
 
   @override
-  Map<String, ItfValue> snapshot(AsyncRequestState actual) => {
-    'phase': switch (actual.phase) {
-      Idle() => ItfVariant('Idle', const ItfUnit()),
-      InFlight(:final value) => ItfVariant('InFlight', ItfInt(value)),
-      Completed(:final value) => ItfVariant('Completed', ItfString(value)),
-      Failed(:final value) => ItfVariant('Failed', ItfString(value)),
-    },
-    'nextGen': ItfInt(actual.nextGen),
-    'activeGen': ItfInt(actual.activeGen),
-    'lastResponse': ItfString(actual.lastResponse),
+  Map<String, qnt_mbt.ItfValue> snapshot(AsyncRequestState actual) => {
+    'phase': _encodePhase(actual.phase),
+    'nextGen': qnt_mbt.ItfInt(actual.nextGen),
+    'activeGen': qnt_mbt.ItfInt(actual.activeGen),
+    'lastResponse': qnt_mbt.ItfString(actual.lastResponse),
+  };
+  qnt_mbt.ItfValue _encodePhase(Phase value) => switch (value) {
+    Idle() => qnt_mbt.ItfVariant('Idle', const qnt_mbt.ItfUnit()),
+    InFlight(:final value) => qnt_mbt.ItfVariant(
+      'InFlight',
+      qnt_mbt.ItfInt(value),
+    ),
+    Completed(:final value) => qnt_mbt.ItfVariant(
+      'Completed',
+      qnt_mbt.ItfString(value),
+    ),
+    Failed(:final value) => qnt_mbt.ItfVariant(
+      'Failed',
+      qnt_mbt.ItfString(value),
+    ),
   };
 }

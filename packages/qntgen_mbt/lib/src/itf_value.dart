@@ -225,8 +225,8 @@ final class ItfNone extends ItfOption {
   int get hashCode => runtimeType.hashCode;
 }
 
-/// Canonical decimal integer: optional `-`, no leading zeros.
-final RegExp _decimalPattern = RegExp(r'^-?(0|[1-9][0-9]*)$');
+/// Canonical decimal integer: "0", or optional "-" followed by [1-9][0-9]*.
+final RegExp _decimalPattern = RegExp(r'^(0|-?[1-9][0-9]*)$');
 
 /// Strictly decodes a decoded-JSON structure into an [ItfValue].
 ///

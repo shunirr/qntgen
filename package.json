@@ -3,6 +3,11 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.1",
+  "pnpm": {
+    "overrides": {
+      "tar": "8.2.3"
+    }
+  },
   "scripts": {
     "build": "pnpm --filter qntgen build",
     "test:frontend": "pnpm --filter qntgen test",

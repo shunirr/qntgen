@@ -385,7 +385,7 @@ class DartEmitter {
       case 'boolean':
         return expression['value'] == true ? 'true' : 'false';
       case 'string':
-        return jsonEncode(expression['value']);
+        return jsonEncode(expression['value']).replaceAll(r'$', r'\$');
       case 'unit':
         return 'const QuintUnit()';
       case 'stateRef':
@@ -534,13 +534,23 @@ class DartEmitter {
   String _mbt(IrObject ir, DartNames names, String? productionImport) {
     final module = names.module;
     final import = productionImport ?? './${names.moduleSnake}.g.dart';
+    final decodeTypeIds = _collectReachableTypeIds(
+      _objects(ir['actions'])
+          .expand((action) => _objects(action['parameters']))
+          .map((parameter) => _object(parameter['type'])),
+      ir,
+    );
+    final encodeTypeIds = _collectReachableTypeIds(
+      _objects(ir['state']).map((field) => _object(field['type'])),
+      ir,
+    );
     final out = StringBuffer()
       ..writeln(_header(ir))
       ..writeln("import '${_escapeDart(import)}';")
-      ..writeln("import 'package:qntgen_mbt/qntgen_mbt.dart';")
+      ..writeln("import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;")
       ..writeln()
       ..writeln(
-        'final class ${module}ReplayDriver implements ReplayDriver<${names.state}, ${names.event}> {',
+        'final class ${module}ReplayDriver implements qnt_mbt.ReplayDriver<${names.state}, ${names.event}> {',
       )
       ..writeln('  const ${module}ReplayDriver();')
       ..writeln(
@@ -553,7 +563,7 @@ class DartEmitter {
         '  @override\n  ${names.state} initial() => const ${names.machine}().initial();',
       )
       ..writeln(
-        '  @override\n  ${names.event} decodeEvent(RecordedAction action) {',
+        '  @override\n  ${names.event} decodeEvent(qnt_mbt.RecordedAction action) {',
       )
       ..writeln('    switch (action.name) {');
     for (final action in _objects(ir['actions'])) {
@@ -574,40 +584,50 @@ class DartEmitter {
           final paramName = names.actionParameter(actionId, paramId);
           final type = _object(parameter['type']);
           out.writeln(
-            "          $paramName: ${_decode(type, "action.requirePick('${_escapeDart(inputById[paramId]!)}')", ir, names)},",
+            "          $paramName: ${_decode(type, "action.requirePick('${_escapeDart(inputById[paramId]!)}')", names)},",
           );
         }
         out.writeln('        );');
       }
     }
     out.writeln(
-      "      default: throw MbtProtocolException('Unknown action: \${action.name}');",
+      "      default: throw qnt_mbt.MbtProtocolException('Unknown action: \${action.name}');",
     );
     out.writeln('    }');
     out.writeln('  }');
     out.writeln('  @override');
     out.writeln(
-      '  ReplayResult<${names.state}> apply(${names.state} previous, ${names.event} event) {',
+      '  qnt_mbt.ReplayResult<${names.state}> apply(${names.state} previous, ${names.event} event) {',
     );
     out.writeln(
       '    switch (const ${names.machine}().reduce(previous, event)) {',
     );
     out.writeln(
-      '      case Applied(:final state): return ReplayApplied(state);',
+      '      case Applied(:final state): return qnt_mbt.ReplayApplied(state);',
     );
-    out.writeln('      case Rejected(): return const ReplayRejected();');
+    out.writeln(
+      '      case Rejected(): return const qnt_mbt.ReplayRejected();',
+    );
     out.writeln('    }');
     out.writeln('  }');
     out.writeln('  @override');
-    out.writeln('  Map<String, ItfValue> snapshot(${names.state} actual) => {');
+    out.writeln(
+      '  Map<String, qnt_mbt.ItfValue> snapshot(${names.state} actual) => {',
+    );
     for (final field in _objects(ir['state'])) {
       final key = _text(field['traceKey']);
       final member = names.stateField(_text(field['id']));
       out.writeln(
-        "    '${_escapeDart(key)}': ${_encode(_object(field['type']), 'actual.$member', ir, names)},",
+        "    '${_escapeDart(key)}': ${_encode(_object(field['type']), 'actual.$member', names)},",
       );
     }
     out.writeln('  };');
+    for (final typeId in decodeTypeIds) {
+      out.writeln(_emitDecodeHelper(_findType(ir, typeId), names));
+    }
+    for (final typeId in encodeTypeIds) {
+      out.writeln(_emitEncodeHelper(_findType(ir, typeId), names));
+    }
     out.writeln('}');
     return out.toString();
   }
@@ -646,7 +666,111 @@ void main() {
 ''';
   }
 
-  String _decode(IrObject type, String value, IrObject ir, DartNames names) {
+  List<String> _collectReachableTypeIds(Iterable<IrObject> roots, IrObject ir) {
+    final visited = <String>{};
+    final ordered = <String>[];
+    void visitType(IrObject type) {
+      if (type['kind'] != 'typeRef') return;
+      final typeId = _text(type['id']);
+      if (!visited.add(typeId)) return;
+      ordered.add(typeId);
+      final declaration = _findType(ir, typeId);
+      if (declaration['kind'] == 'record') {
+        for (final field in _objects(declaration['fields'])) {
+          visitType(_object(field['type']));
+        }
+      } else {
+        for (final variantCase in _objects(declaration['cases'])) {
+          visitType(_object(variantCase['payload']));
+        }
+      }
+    }
+
+    for (final root in roots) {
+      visitType(root);
+    }
+    return ordered;
+  }
+
+  String _emitDecodeHelper(IrObject declaration, DartNames names) {
+    final typeId = _text(declaration['id']);
+    final className = names.typeClasses[typeId]!;
+    if (declaration['kind'] == 'record') {
+      final fields = _objects(declaration['fields']);
+      final invalidFields = <String>[
+        'fields.length != ${fields.length}',
+        ...fields.map(
+          (field) =>
+              "!fields.containsKey('${_escapeDart(_text(field['name']))}')",
+        ),
+      ];
+      final decodedFields = fields
+          .map((field) {
+            final fieldName = _text(field['name']);
+            return '${names.recordField(typeId, fieldName)}: ${_decode(_object(field['type']), "fields['${_escapeDart(fieldName)}']!", names)}';
+          })
+          .join(', ');
+      return '  $className _decode$className(qnt_mbt.ItfValue value) {\n'
+          '    if (value case qnt_mbt.ItfRecord(:final fields)) {\n'
+          '      if (${invalidFields.join(' || ')}) {\n'
+          '        throw qnt_mbt.MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\');\n'
+          '      }\n'
+          '      return $className($decodedFields);\n'
+          '    }\n'
+          '    throw qnt_mbt.MbtProtocolException(\'Expected record ${_escapeDart(_text(declaration['name']))}.\');\n'
+          '  }';
+    }
+    final cases = StringBuffer();
+    for (final variantCase in _objects(declaration['cases'])) {
+      final tag = _text(variantCase['tag']);
+      final caseName = names.variantCase(typeId, tag);
+      final payloadType = _object(variantCase['payload']);
+      final decoded = payloadType['kind'] == 'unit'
+          ? '(() { if (payload is! qnt_mbt.ItfUnit) { throw qnt_mbt.MbtProtocolException(\'Expected unit.\'); } return const $caseName(); })()'
+          : '$caseName(${_decode(payloadType, 'payload', names)})';
+      cases.write("        '${_escapeDart(tag)}' => $decoded,\n");
+    }
+    return '  $className _decode$className(qnt_mbt.ItfValue value) {\n'
+        '    if (value case qnt_mbt.ItfVariant(:final tag, :final payload)) {\n'
+        '      return switch (tag) {\n'
+        '${cases.toString()}'
+        '        _ => throw qnt_mbt.MbtProtocolException(\'Unknown variant tag: \$tag\'),\n'
+        '      };\n'
+        '    }\n'
+        '    throw qnt_mbt.MbtProtocolException(\'Expected variant value.\');\n'
+        '  }';
+  }
+
+  String _emitEncodeHelper(IrObject declaration, DartNames names) {
+    final typeId = _text(declaration['id']);
+    final className = names.typeClasses[typeId]!;
+    if (declaration['kind'] == 'record') {
+      final entries = _objects(declaration['fields'])
+          .map((field) {
+            final sourceName = _text(field['name']);
+            final memberName = names.recordField(typeId, sourceName);
+            return "'${_escapeDart(sourceName)}': ${_encode(_object(field['type']), 'value.$memberName', names)}";
+          })
+          .join(', ');
+      return '  qnt_mbt.ItfValue _encode$className($className value) => '
+          'qnt_mbt.ItfRecord({$entries});';
+    }
+    final cases = _objects(declaration['cases'])
+        .map((variantCase) {
+          final tag = _text(variantCase['tag']);
+          final caseName = names.variantCase(typeId, tag);
+          final payload = _object(variantCase['payload']);
+          if (payload['kind'] == 'unit') {
+            return '$caseName() => qnt_mbt.ItfVariant(\'${_escapeDart(tag)}\', const qnt_mbt.ItfUnit())';
+          }
+          return '$caseName(:final value) => qnt_mbt.ItfVariant(\'${_escapeDart(tag)}\', ${_encode(payload, 'value', names)})';
+        })
+        .join(', ');
+    return '  qnt_mbt.ItfValue _encode$className($className value) => '
+        'switch (value) { $cases };';
+  }
+
+  String _decode(IrObject type, String value, DartNames names) {
     switch (type['kind']) {
       case 'int':
         return _decodeInt(value);
@@ -657,64 +781,14 @@ void main() {
       case 'unit':
         return _decodeUnit(value);
       case 'typeRef':
-        final declaration = _findType(ir, _text(type['id']));
-        if (declaration['kind'] == 'record') {
-          final typeId = _text(declaration['id']);
-          final fields = _objects(declaration['fields']);
-          final code = StringBuffer(
-            '(() { if ($value case ItfRecord(:final fields)) { ',
-          );
-          final invalidFields = <String>[
-            'fields.length != ${fields.length}',
-            ...fields.map(
-              (field) =>
-                  "!fields.containsKey('${_escapeDart(_text(field['name']))}')",
-            ),
-          ];
-          code.write('if (${invalidFields.join(' || ')}) { ');
-          code.write(
-            'throw MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\'); } ',
-          );
-          code.write('return ${names.typeClasses[typeId]}(');
-          code.write(
-            fields
-                .map((field) {
-                  final fieldName = _text(field['name']);
-                  return '${names.recordField(typeId, fieldName)}: ${_decode(_object(field['type']), "fields['${_escapeDart(fieldName)}']!", ir, names)}';
-                })
-                .join(', '),
-          );
-          code.write(
-            '); } throw MbtProtocolException(\'Expected record ${_escapeDart(_text(declaration['name']))}.\'); })()',
-          );
-          return code.toString();
-        }
-        final typeId = _text(declaration['id']);
-        final code = StringBuffer(
-          '(() { if ($value case ItfVariant(:final tag, :final payload)) { return switch (tag) { ',
-        );
-        for (final variantCase in _objects(declaration['cases'])) {
-          final tag = _text(variantCase['tag']);
-          final caseName = names.variantCase(typeId, tag);
-          final payloadType = _object(variantCase['payload']);
-          final decoded = payloadType['kind'] == 'unit'
-              ? '(() { if (payload is! ItfUnit) { throw MbtProtocolException(\'Expected unit.\'); } return const $caseName(); })()'
-              : '${caseName}(${_decode(payloadType, 'payload', ir, names)})';
-          code.write("'${_escapeDart(tag)}' => $decoded, ");
-        }
-        code.write(
-          "_ => throw MbtProtocolException('Unknown variant tag: \$tag'), ",
-        );
-        code.write(
-          '}; } throw MbtProtocolException(\'Expected variant value.\'); })()',
-        );
-        return code.toString();
+        final className = names.typeClasses[_text(type['id'])]!;
+        return '_decode$className($value)';
     }
     throw StateError('Unsupported validated type ${type['kind']}.');
   }
 
   String _decodePrimitive(String value, String variant, String dartType) =>
-      '(() { if ($value case $variant(:final value)) { return value; } throw MbtProtocolException(\'Expected $dartType.\'); })()';
+      '(() { if ($value case qnt_mbt.$variant(:final value)) { return value; } throw qnt_mbt.MbtProtocolException(\'Expected $dartType.\'); })()';
 
   String _decodeInt(String value) =>
       _decodePrimitive(value, 'ItfInt', 'integer');
@@ -724,48 +798,21 @@ void main() {
       _decodePrimitive(value, 'ItfString', 'string');
 
   String _decodeUnit(String value) =>
-      '(() { if ($value case ItfUnit()) { return const QuintUnit(); } throw MbtProtocolException(\'Expected unit.\'); })()';
+      '(() { if ($value case qnt_mbt.ItfUnit()) { return const QuintUnit(); } throw qnt_mbt.MbtProtocolException(\'Expected unit.\'); })()';
 
-  String _encode(
-    IrObject type,
-    String expression,
-    IrObject ir,
-    DartNames names,
-  ) {
+  String _encode(IrObject type, String expression, DartNames names) {
     switch (type['kind']) {
       case 'int':
-        return 'ItfInt($expression)';
+        return 'qnt_mbt.ItfInt($expression)';
       case 'bool':
-        return 'ItfBool($expression)';
+        return 'qnt_mbt.ItfBool($expression)';
       case 'str':
-        return 'ItfString($expression)';
+        return 'qnt_mbt.ItfString($expression)';
       case 'unit':
-        return 'const ItfUnit()';
+        return 'const qnt_mbt.ItfUnit()';
       case 'typeRef':
-        final declaration = _findType(ir, _text(type['id']));
-        final typeId = _text(declaration['id']);
-        if (declaration['kind'] == 'record') {
-          final entries = _objects(declaration['fields'])
-              .map((field) {
-                final sourceName = _text(field['name']);
-                final memberName = names.recordField(typeId, sourceName);
-                return "'${_escapeDart(sourceName)}': ${_encode(_object(field['type']), '$expression.$memberName', ir, names)}";
-              })
-              .join(', ');
-          return 'ItfRecord({$entries})';
-        }
-        final cases = _objects(declaration['cases'])
-            .map((variantCase) {
-              final tag = _text(variantCase['tag']);
-              final className = names.variantCase(typeId, tag);
-              final payload = _object(variantCase['payload']);
-              if (payload['kind'] == 'unit') {
-                return '$className() => ItfVariant(\'${_escapeDart(tag)}\', const ItfUnit())';
-              }
-              return '$className(:final value) => ItfVariant(\'${_escapeDart(tag)}\', ${_encode(payload, 'value', ir, names)})';
-            })
-            .join(', ');
-        return 'switch ($expression) { $cases }';
+        final className = names.typeClasses[_text(type['id'])]!;
+        return '_encode$className($expression)';
     }
     throw StateError('Unsupported validated type ${type['kind']}.');
   }
@@ -847,6 +894,7 @@ void main() {
 String _escapeDart(String value) => value
     .replaceAll('\\', '\\\\')
     .replaceAll("'", "\\'")
+    .replaceAll(r'$', r'\$')
     .replaceAll('\n', '\\n')
     .replaceAll('\r', '\\r');
 

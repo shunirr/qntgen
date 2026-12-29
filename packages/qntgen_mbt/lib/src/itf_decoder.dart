@@ -289,11 +289,25 @@ ItfTrace decodeItfTrace(Object? json) {
   if (json is! Map) {
     throw const ItfDecodeException('an ITF trace must be a JSON object');
   }
+  const allowedTopLevelKeys = {'#meta', 'vars', 'states'};
+  for (final key in json.keys) {
+    if (key is! String || !allowedTopLevelKeys.contains(key)) {
+      throw ItfDecodeException(
+        'unexpected top-level ITF key ${_metaPreview(key)}: '
+        'expected only "#meta", "vars", and "states"',
+      );
+    }
+  }
   final metaRaw = json['#meta'];
   if (metaRaw is! Map) {
     throw const ItfDecodeException('an ITF trace requires a "#meta" object');
   }
   final meta = _stringKeyedMap(metaRaw, '"#meta"');
+  if (meta.containsKey('seed') && meta['seed'] is! String) {
+    throw ItfDecodeException(
+      'malformed "#meta".seed: expected a string, got ${_metaPreview(meta['seed'])}',
+    );
+  }
   final format = meta['format'];
   if (format is! String || format != 'ITF') {
     throw ItfDecodeException(
@@ -306,6 +320,7 @@ ItfTrace decodeItfTrace(Object? json) {
   if (varsRaw is! List) {
     throw const ItfDecodeException('an ITF trace requires a "vars" array');
   }
+  const knownMbtVars = {'mbt::actionTaken', 'mbt::nondetPicks'};
   final vars = <String>[];
   for (final rawVar in varsRaw) {
     if (rawVar is! String || rawVar.isEmpty) {
@@ -317,6 +332,11 @@ ItfTrace decodeItfTrace(Object? json) {
     // Quint 0.35.1 (Rust backend) duplicates the MBT metadata names in
     // `vars`; they are metadata, not state variables.
     if (rawVar.startsWith('mbt::')) {
+      if (!knownMbtVars.contains(rawVar)) {
+        throw ItfDecodeException(
+          'unknown MBT metadata entry "$rawVar" in "vars"',
+        );
+      }
       continue;
     }
     if (rawVar.startsWith('#')) {
@@ -374,15 +394,16 @@ ItfState _decodeState(int index, Object? raw, Set<String> varSet) {
   }
 
   Map<String, Object?> stateMeta = const {};
-  final metaRaw = raw['#meta'];
-  if (metaRaw != null) {
-    stateMeta = _stringKeyedMap(metaRaw, 'states[$index]."#meta"');
-    final metaIndex = stateMeta['index'];
-    if (metaIndex != null && (metaIndex is! int || metaIndex != index)) {
-      throw ItfDecodeException(
-        'states[$index]."#meta".index does not match the state position '
-        '(got ${_metaPreview(metaIndex)})',
-      );
+  if (raw.containsKey('#meta')) {
+    stateMeta = _stringKeyedMap(raw['#meta'], 'states[$index]."#meta"');
+    if (stateMeta.containsKey('index')) {
+      final metaIndex = stateMeta['index'];
+      if (metaIndex is! int || metaIndex != index) {
+        throw ItfDecodeException(
+          'states[$index]."#meta".index does not match the state position '
+          '(got ${_metaPreview(metaIndex)})',
+        );
+      }
     }
   }
 

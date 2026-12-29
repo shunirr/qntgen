@@ -89,5 +89,5 @@ jobs:
             dart pub get --enforce-lockfile --directory="$dir" >/dev/null
           done
 
-      - name: Report npm dependency audit summary
-        run: pnpm audit --audit-level=high || true
+      - name: Audit npm dependencies
+        run: pnpm audit

@@ -111,10 +111,11 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
    cd packages/qntgen_dart && fvm dart pub publish --dry-run   # requires removing publish_to: none first
    ```
 
-   Review each dry-run report: file lists (`files: ["dist"]` for the npm
-   package; no generated or fixture files inside the Dart packages), license
-   presence, dependency bounds compatible with Dart `3.9.2`, and repository
-   URLs.
+   Review each dry-run report: file lists (`files: ["dist", "LICENSE", "README.md"]`
+   for the npm package; no test fixture files inside the Dart packages via
+   `.pubignore`, with only `qntgen_mbt/lib/src/generated/mbt_campaign.g.dart`
+   retained as its self-hosted campaign machine), license presence, dependency
+   bounds compatible with Dart `3.9.2`, and repository URLs.
 
 6. **Stop for approval.** Present the dry-run results, the changelog, and the
    tag to the maintainer. Only after explicit approval:

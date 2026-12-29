@@ -5,9 +5,10 @@
 // generatorVersion: 0.1.0
 // fingerprint: 8fc571e0bacf91612da533a57d407181a86314e44c07fc248395cb1a8f6d99ec
 import 'package:swap_example/generated/swap.g.dart';
-import 'package:qntgen_mbt/qntgen_mbt.dart';
+import 'package:qntgen_mbt/qntgen_mbt.dart' as qnt_mbt;
 
-final class SwapReplayDriver implements ReplayDriver<SwapState, SwapEvent> {
+final class SwapReplayDriver
+    implements qnt_mbt.ReplayDriver<SwapState, SwapEvent> {
   const SwapReplayDriver();
   @override
   String get modelName => 'swap';
@@ -16,37 +17,37 @@ final class SwapReplayDriver implements ReplayDriver<SwapState, SwapEvent> {
   @override
   SwapState initial() => const SwapMachine().initial();
   @override
-  SwapEvent decodeEvent(RecordedAction action) {
+  SwapEvent decodeEvent(qnt_mbt.RecordedAction action) {
     switch (action.name) {
       case 'swapValues':
         return const SwapValues();
       case 'bumpLeft':
         return BumpLeft(
           delta: (() {
-            if (action.requirePick('d') case ItfInt(:final value)) {
+            if (action.requirePick('d') case qnt_mbt.ItfInt(:final value)) {
               return value;
             }
-            throw MbtProtocolException('Expected integer.');
+            throw qnt_mbt.MbtProtocolException('Expected integer.');
           })(),
         );
       default:
-        throw MbtProtocolException('Unknown action: ${action.name}');
+        throw qnt_mbt.MbtProtocolException('Unknown action: ${action.name}');
     }
   }
 
   @override
-  ReplayResult<SwapState> apply(SwapState previous, SwapEvent event) {
+  qnt_mbt.ReplayResult<SwapState> apply(SwapState previous, SwapEvent event) {
     switch (const SwapMachine().reduce(previous, event)) {
       case Applied(:final state):
-        return ReplayApplied(state);
+        return qnt_mbt.ReplayApplied(state);
       case Rejected():
-        return const ReplayRejected();
+        return const qnt_mbt.ReplayRejected();
     }
   }
 
   @override
-  Map<String, ItfValue> snapshot(SwapState actual) => {
-    'left': ItfInt(actual.left),
-    'right': ItfInt(actual.right),
+  Map<String, qnt_mbt.ItfValue> snapshot(SwapState actual) => {
+    'left': qnt_mbt.ItfInt(actual.left),
+    'right': qnt_mbt.ItfInt(actual.right),
   };
 }

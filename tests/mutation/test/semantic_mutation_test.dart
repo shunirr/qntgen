@@ -54,7 +54,7 @@ void main() {
       traceSteps: const ['swap'],
       mutate: (project) => _removeFrom(
         File(p.join(project.path, 'test/swap.mbt.g.dart')),
-        "'b': ItfInt(actual.b),",
+        "'b': qnt_mbt.ItfInt(actual.b),",
       ),
       expectedOutput: 'field: b',
     );

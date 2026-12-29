@@ -51,6 +51,8 @@ function setupTempWorkspace() {
   });
   cpSync(path.join(repoRoot, "package.json"), path.join(tmpRoot, "package.json"));
   cpSync(path.join(repoRoot, "pnpm-workspace.yaml"), path.join(tmpRoot, "pnpm-workspace.yaml"));
+  cpSync(path.join(repoRoot, ".npmrc"), path.join(tmpRoot, ".npmrc"));
+  cpSync(path.join(repoRoot, ".fvmrc"), path.join(tmpRoot, ".fvmrc"));
 
   for (const pkg of ["qntgen", "qntgen_dart", "qntgen_mbt"]) {
     cpSync(path.join(repoRoot, "packages", pkg), path.join(tmpRoot, "packages", pkg), {
@@ -82,7 +84,7 @@ function setupTempWorkspace() {
   runChecked("pnpm", ["--filter", "qntgen", "build"], tmpRoot);
   for (const dartPkg of ["qntgen_mbt", "qntgen_dart"]) {
     const pkgDir = path.join(tmpRoot, "packages", dartPkg);
-    runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get"], pkgDir);
+    runChecked(dartCmd.bin, [...dartCmd.prefix, "pub", "get", "--enforce-lockfile"], pkgDir);
   }
 
   return tmpRoot;
@@ -278,8 +280,9 @@ const mutants = [
     id: "dart-codegen-variant-param-decode",
     pkg: "qntgen_dart",
     file: "packages/qntgen_dart/lib/src/codegen/dart_emitter.dart",
-    target: " => $decoded, ",
-    replacement: " => throw MbtProtocolException(\"mutated\"), ",
+    target: "cases.write(\"        '\${_escapeDart(tag)}' => \$decoded,\\n\");",
+    replacement:
+      "cases.write(\"        '\${_escapeDart(tag)}' => throw qnt_mbt.MbtProtocolException('mutated'),\\n\");",
     testCmd: (tmpRoot) => [
       dartCmd.bin,
       [...dartCmd.prefix, "test", "test/regression_and_pbt_test.dart", "--name", "variant action parameter"],

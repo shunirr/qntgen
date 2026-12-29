@@ -95,6 +95,11 @@ class IdentifierSanitizer {
     'runtimeType',
     'toString',
     'noSuchMethod',
+    'identical',
+    'int',
+    'bool',
+    'double',
+    'num',
     '==',
     'copyWith',
   };
@@ -249,8 +254,11 @@ class DartNames {
     }
     for (final definition in _objects(ir['definitions'])) {
       final id = _text(definition['id']);
+      final candidate = sanitizer.memberName(_text(definition['name']));
       definitionNames[id] = _claim(
-        sanitizer.memberName(_text(definition['name'])),
+        candidate == 'state' || candidate == 'event'
+            ? '${candidate}Value'
+            : candidate,
         'top-level',
         _text(definition['name']),
       );
@@ -286,12 +294,14 @@ class DartNames {
         (item) => _text(item['name']),
       );
     }
+    final outerNames = <String>{..._topLevel.keys, ...definitionNames.values};
     for (final definition in _objects(ir['definitions'])) {
       definitionParameters[_text(definition['id'])] = _claimMembers(
         _objects(definition['parameters'] ?? const []),
         'definition ${definition['name']} parameters',
         (item) => _text(item['id']),
         (item) => _text(item['name']),
+        avoidShadowing: outerNames,
       );
     }
   }
@@ -355,6 +365,7 @@ class DartNames {
       machine,
       'Applied',
       'Rejected',
+      'qnt_mbt',
     }) {
       _topLevel[name] = '<generated:$name>';
     }
@@ -365,8 +376,9 @@ class DartNames {
     List<IrObject> items,
     String scope,
     String Function(IrObject) key,
-    String Function(IrObject) sourceName,
-  ) {
+    String Function(IrObject) sourceName, {
+    Set<String> avoidShadowing = const <String>{},
+  }) {
     final result = <String, String>{};
     final used = <String, String>{
       'hashCode': '<generated>',
@@ -377,16 +389,23 @@ class DartNames {
     for (final item in items) {
       final id = key(item);
       final source = sourceName(item);
-      final name = const IdentifierSanitizer().memberName(source);
-      final existing = used[name];
+      final base = const IdentifierSanitizer().memberName(source);
+      final existing = used[base];
       if (existing != null) {
         throw IdentifierCollisionException(
           scope: scope,
-          identifier: name,
+          identifier: base,
           firstOriginal: existing,
           secondOriginal: source,
         );
       }
+      var name = base;
+      var suffix = 1;
+      while (avoidShadowing.contains(name) || used.containsKey(name)) {
+        name = '$base\$$suffix';
+        suffix++;
+      }
+      used[base] = source;
       used[name] = source;
       result[id] = name;
     }

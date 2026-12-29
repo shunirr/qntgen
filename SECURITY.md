@@ -11,20 +11,28 @@ opening a public issue.
 This repository enforces defense-in-depth controls across CI, JavaScript/Node,
 and Dart dependencies:
 
-- **GitHub Actions pinning & lockfile**: Every third-party action in
-  `.github/workflows/` is pinned to an immutable 40-character commit SHA and
-  tracked in `.github/workflows/actions.lock` (verified in CI by
-  `github/gh-actions-lock --verify --fail-on-warning` and audited statically by
-  `zizmor`).
+- **GitHub Actions workflow lockfile**: Workflow `uses:` references in
+  `.github/workflows/` are locked to immutable 40-character commit SHAs,
+  `owner_id`, and `repo_id` (including transitive composite-action dependencies)
+  in `.github/workflows/actions.lock`. `.github/workflows/security.yml` verifies
+  provenance and lockfile integrity with `github/gh-actions-lock --verify
+  --fail-on-warning` and audits workflows statically with `zizmor`.
 - **Least-privilege tokens**: Workflows declare `permissions: {}` at top level,
-  grant minimal job-scoped permissions (`contents: read`), and disable credential
-  persistence (`persist-credentials: false`).
+  grant minimal job-scoped permissions (`contents: read` only, no write scopes),
+  forbid `pull_request_target`, and disable credential persistence
+  (`persist-credentials: false`).
 - **Node.js / pnpm integrity**: `.npmrc` sets `ignore-dep-scripts=true`,
-  `frozen-lockfile=true`, and pins the official npm registry. Every package in
-  `pnpm-lock.yaml` carries a cryptographic `integrity` hash (`sha512`).
+  `frozen-lockfile=true`, and pins the official npm registry. Root and workspace
+  `package.json` manifests use exact versions with no lifecycle install hooks,
+  and every resolved package in `pnpm-lock.yaml` carries a cryptographic
+  `integrity` hash (`sha512`). The pinned Quint `0.35.1` release currently
+  resolves `tar` to a vulnerable 7.x release, so the root manifest pins the
+  reviewed compatible override `tar@8.2.3`; the supply-chain check rejects any
+  other override and CI fails when npm audit reports a vulnerability.
 - **Dart / pub integrity**: Every Dart package (`packages/`, `specs/`,
-  `examples/`, `tests/`) commits `pubspec.lock` with SHA-256 content hashes and
-  verifies them via `dart pub get --enforce-lockfile`.
+  `examples/`, `tests/`) commits `pubspec.lock` with SHA-256 content hashes for
+  `https://pub.dev`, disallows `dependency_overrides` and `git` dependencies,
+  and verifies lockfiles via `dart pub get --enforce-lockfile`.
 - **Pinned toolchain**: Node.js `24.16.0`, pnpm `9.15.1`,
   `@informalsystems/quint` `0.35.1`, and Dart `3.9.2` (`.fvmrc` Flutter
   `3.35.7`) are checked against exact versions on every run.

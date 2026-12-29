@@ -3,6 +3,8 @@ version: 0.1.0
 publish_to: none
 description: Deterministic Dart code generator for Portable Model IR.
 license: MIT
+repository: https://github.com/shunirr/qntgen
+issue_tracker: https://github.com/shunirr/qntgen/issues
 environment:
   sdk: ^3.9.0
 dependencies:

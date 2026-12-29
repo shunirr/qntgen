@@ -113,6 +113,13 @@ final class MbtRunner {
     if (traces.isEmpty) {
       throw MbtFailureException('no traces to replay: the trace list is empty');
     }
+    if (requireCoverage && expectedActions == null) {
+      throw ArgumentError.value(
+        expectedActions,
+        'expectedActions',
+        'expectedActions must be provided when requireCoverage is true',
+      );
+    }
 
     final mismatches = <MbtMismatch>[];
     final actionCounts = <String, int>{};
@@ -155,6 +162,30 @@ final class MbtRunner {
         continue;
       }
 
+      // Initial state: verify actionTaken == 'init', then driver.initial() -> snapshot vs states[0].
+      final initState = trace.states[0];
+      if (initState.actionTaken != 'init') {
+        mismatches.add(
+          MbtMismatch(
+            model: driver.modelName,
+            trace: named.name,
+            step: 0,
+            action: initState.actionTaken,
+            inputs: _somePicks(initState.nondetPicks),
+            field: null,
+            expected: 'states[0] with actionTaken == "init"',
+            actual: 'actionTaken == "${initState.actionTaken}"',
+            seed: effectiveSeed,
+          ),
+        );
+        campaignState = _reduceCampaign(
+          campaignMachine,
+          campaignState,
+          const RecordMismatch(),
+        );
+        continue;
+      }
+
       for (final state in trace.states) {
         actionCounts.update(
           state.actionTaken,
@@ -166,8 +197,6 @@ final class MbtRunner {
       var traceOk = true;
       S? actual;
 
-      // Initial state: driver.initial() -> snapshot vs states[0].
-      final initState = trace.states[0];
       final initInputs = _somePicks(initState.nondetPicks);
       try {
         final state = driver.initial();

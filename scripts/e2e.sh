@@ -43,8 +43,31 @@ echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
 )
 
 echo "==> 4. Formal specs & self-hosting verification"
-pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
-pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+for inv in \
+  mismatchesNonnegative \
+  countersNonnegative \
+  passedImpliesNoMismatches \
+  failedImpliesMismatch \
+  rejectedImpliesMismatch \
+  protocolErrorImpliesMismatch \
+  passedOnlyAfterAllTraces; do
+  pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol \
+    --invariant="$inv" --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+done
+
+for inv in \
+  countersNonnegative \
+  completedWithinTotal \
+  mismatchesWithinCompleted \
+  inTraceImpliesRunning \
+  idleIsZero \
+  runningHasTraces \
+  passedImpliesClean \
+  failedOnlyAfterAllTraces \
+  terminalNotInTrace; do
+  pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign \
+    --invariant="$inv" --max-steps=40 --n-traces=100 --max-samples=100 --seed=0x42
+done
 
 node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_replay_protocol.qnt" --main mbt_replay_protocol --out "$TMP_DIR/mbt_replay_protocol.ir.json"
 (
@@ -80,6 +103,16 @@ node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" compile "specs/mbt_campaign.
 )
 diff -u "$REPO_ROOT/packages/qntgen_mbt/lib/src/generated/mbt_campaign.g.dart" "$TMP_DIR/selfhost-gen/mbt_campaign.g.dart"
 
+TRACE_DIR_CAMPAIGN="$TMP_DIR/traces-mbt-campaign"
+mkdir -p "$TRACE_DIR_CAMPAIGN"
+pnpm exec quint run "$REPO_ROOT/specs/mbt_campaign.qnt" --main mbt_campaign --mbt \
+  --seed=0x42 --max-steps=30 --n-traces=20 --max-samples=200 \
+  --out-itf="$TRACE_DIR_CAMPAIGN/mbt_campaign_{seq}.itf.json"
+(
+  cd "$REPO_ROOT/packages/qntgen_mbt"
+  QUINT_MBT_CAMPAIGN_TRACE_DIR="$TRACE_DIR_CAMPAIGN" run_dart test test/selfhost_campaign_test.dart
+)
+
 EXAMPLES=(
   counter
   turnstile
@@ -88,14 +121,26 @@ EXAMPLES=(
   async_request
 )
 
+example_invariant() {
+  case "$1" in
+    counter) echo "nonnegative" ;;
+    turnstile) echo "coinsNonnegative" ;;
+    swap) echo "sumPreservedPositive" ;;
+    parameterized_counter) echo "totalNonnegative" ;;
+    async_request) echo "genInvariant" ;;
+    *) return 1 ;;
+  esac
+}
+
 for ex in "${EXAMPLES[@]}"; do
   echo "==> 5. Example E2E: $ex"
   SPEC_REL="examples/$ex/specs/$ex.qnt"
   SPEC_ABS="$REPO_ROOT/$SPEC_REL"
   EX_DIR="$REPO_ROOT/examples/$ex"
+  EX_INV="$(example_invariant "$ex")"
 
   # Official Quint invariant / simulation check
-  pnpm exec quint run "$SPEC_ABS" --main "$ex" --max-steps=30 --seed=0x42 --max-samples=100
+  pnpm exec quint run "$SPEC_ABS" --main "$ex" --invariant="$EX_INV" --max-steps=30 --seed=0x42 --max-samples=100
 
   # Frontend check & deterministic IR compilation
   node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" check "$SPEC_REL" --main "$ex"

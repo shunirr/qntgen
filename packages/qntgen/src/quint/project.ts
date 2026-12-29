@@ -28,7 +28,12 @@ export function isDirectory(target: string): boolean {
 
 export function isInsideRoot(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 }
 
 /**
@@ -37,7 +42,12 @@ export function isInsideRoot(root: string, target: string): boolean {
  */
 export function toProjectRelativePath(root: string, absolutePath: string): string {
   const relative = path.relative(root, absolutePath);
-  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (
+    relative === "" ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
     throw new Error(`Path ${absolutePath} is outside project root ${root}`);
   }
   return relative.split(path.sep).join("/");

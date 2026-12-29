@@ -9,6 +9,7 @@ module mbt_campaign {
   var inTrace: bool
   var stepsReplayed: int
   var mismatches: int
+  var stepsRequired: bool
 
   action init = all {
     status' = CampaignIdle,
@@ -17,6 +18,7 @@ module mbt_campaign {
     inTrace' = false,
     stepsReplayed' = 0,
     mismatches' = 0,
+    stepsRequired' = false,
   }
 
   action startCampaign(nTraces: int): bool = all {
@@ -28,6 +30,7 @@ module mbt_campaign {
     inTrace' = false,
     stepsReplayed' = 0,
     mismatches' = 0,
+    stepsRequired' = false,
   }
 
   action beginTrace = all {
@@ -40,6 +43,7 @@ module mbt_campaign {
     inTrace' = true,
     stepsReplayed' = stepsReplayed,
     mismatches' = mismatches,
+    stepsRequired' = stepsRequired,
   }
 
   action recordStepApplied = all {
@@ -51,6 +55,7 @@ module mbt_campaign {
     inTrace' = inTrace,
     stepsReplayed' = stepsReplayed + 1,
     mismatches' = mismatches,
+    stepsRequired' = stepsRequired,
   }
 
   action recordMismatch = all {
@@ -62,6 +67,7 @@ module mbt_campaign {
     inTrace' = false,
     stepsReplayed' = stepsReplayed,
     mismatches' = mismatches + 1,
+    stepsRequired' = stepsRequired,
   }
 
   action finishTrace = all {
@@ -73,6 +79,7 @@ module mbt_campaign {
     inTrace' = false,
     stepsReplayed' = stepsReplayed,
     mismatches' = mismatches,
+    stepsRequired' = stepsRequired,
   }
 
   action finalizeCampaign(hasCoverageGaps: bool, requireSteps: bool): bool =
@@ -88,6 +95,7 @@ module mbt_campaign {
       inTrace' = inTrace,
       stepsReplayed' = stepsReplayed,
       mismatches' = mismatches,
+      stepsRequired' = requireSteps,
     }
 
   action step = any {
@@ -123,7 +131,7 @@ module mbt_campaign {
   val runningHasTraces = (status == CampaignRunning) implies tracesTotal > 0
 
   val passedImpliesClean = (status == CampaignPassed) implies (
-    tracesCompleted == tracesTotal and not(inTrace) and mismatches == 0 and stepsReplayed > 0
+    tracesCompleted == tracesTotal and not(inTrace) and mismatches == 0 and (not(stepsRequired) or stepsReplayed > 0)
   )
 
   val failedOnlyAfterAllTraces = (status == CampaignFailed) implies (
