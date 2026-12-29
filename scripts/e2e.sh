@@ -157,6 +157,7 @@ swift_module_name() {
     async_request) echo "AsyncRequest" ;;
     ledger) echo "Ledger" ;;
     swift_arithmetic) echo "SwiftArithmetic" ;;
+    swift_unicode_strings) echo "SwiftUnicodeStrings" ;;
     *) return 1 ;;
   esac
 }
@@ -251,6 +252,25 @@ pnpm exec quint run "$SWIFT_ARITHMETIC_SPEC" --main swift_arithmetic --mbt \
   --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
   --out-itf="$SWIFT_ARITHMETIC_TRACES/{seq}.itf.json"
 
+echo "==> Swift backend: exact Unicode string equality"
+SWIFT_UNICODE_SPEC="tests/fixtures/swift/unicode_strings.qnt"
+SWIFT_UNICODE_MODULE="$(swift_module_name swift_unicode_strings)"
+SWIFT_UNICODE_GEN1="$TMP_DIR/swift-unicode1"
+SWIFT_UNICODE_GEN2="$TMP_DIR/swift-unicode2"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
+  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN1"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_UNICODE_SPEC" \
+  --main swift_unicode_strings --target swift --out "$SWIFT_UNICODE_GEN2"
+diff -ru "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_GEN2"
+swift package dump-package --package-path "$SWIFT_UNICODE_GEN1" >/dev/null
+collect_swift_package "$SWIFT_UNICODE_GEN1" "$SWIFT_UNICODE_MODULE"
+
+SWIFT_UNICODE_TRACES="$TMP_DIR/traces-swift-unicode-strings"
+mkdir -p "$SWIFT_UNICODE_TRACES"
+pnpm exec quint run "$SWIFT_UNICODE_SPEC" --main swift_unicode_strings --mbt \
+  --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
+  --out-itf="$SWIFT_UNICODE_TRACES/{seq}.itf.json"
+
 cat > "$SWIFT_ROOT/Package.swift" <<'SWIFT_PACKAGE'
 // swift-tools-version: 6.0
 import PackageDescription
@@ -268,6 +288,7 @@ let package = Package(
     .target(name: "AsyncRequest", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "Ledger", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "SwiftArithmetic", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "SwiftUnicodeStrings", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "CounterTests", dependencies: ["Counter", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "TurnstileTests", dependencies: ["Turnstile", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwapTests", dependencies: ["Swap", .product(name: "BigInt", package: "BigInt")]),
@@ -275,6 +296,7 @@ let package = Package(
     .testTarget(name: "AsyncRequestTests", dependencies: ["AsyncRequest", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "LedgerTests", dependencies: ["Ledger", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwiftArithmeticTests", dependencies: ["SwiftArithmetic", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "SwiftUnicodeStringsTests", dependencies: ["SwiftUnicodeStrings", .product(name: "BigInt", package: "BigInt")]),
   ],
 )
 SWIFT_PACKAGE
@@ -286,6 +308,7 @@ QUINT_MBT_TRACE_DIR_PARAMETERIZED_COUNTER="$TMP_DIR/traces-parameterized_counter
 QUINT_MBT_TRACE_DIR_ASYNC_REQUEST="$TMP_DIR/traces-async_request" \
 QUINT_MBT_TRACE_DIR_LEDGER="$TMP_DIR/traces-ledger" \
 QUINT_MBT_TRACE_DIR_SWIFT_ARITHMETIC="$SWIFT_ARITHMETIC_TRACES" \
+QUINT_MBT_TRACE_DIR_SWIFT_UNICODE_STRINGS="$SWIFT_UNICODE_TRACES" \
   swift test --package-path "$SWIFT_ROOT" --quiet
 
 if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then

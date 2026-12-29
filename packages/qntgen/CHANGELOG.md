@@ -8,6 +8,8 @@ All notable changes to `qntgen` are documented in this file.
   Generated SwiftPM packages include immutable model types, a pure reducer,
   `BigInt` 6.0.1 integer operations, and XCTest replay of official Quint ITF
   traces.
+- Preserve Quint's exact string equality in Swift, including nested record,
+  variant, state, and event values, without Unicode normalization.
 
 ## 0.1.0 - 2026-12-29
 
