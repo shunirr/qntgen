@@ -223,7 +223,7 @@ packages:
       path: "../../packages/qntgen_mbt"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.1"
   shelf:
     dependency: transitive
     description:

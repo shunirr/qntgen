@@ -56,8 +56,9 @@ dart pub add --dev qntgen_mbt
 ```
 
 The npm `0.2.1` release includes Swift plugin and generated-code fixes on top
-of the `0.2.0` Swift target and build plugin. The pub.dev packages remain at
-`0.1.0` in this npm-only release.
+of the `0.2.0` Swift target and build plugin. A version-aligned pub.dev
+`0.2.1` release for `qntgen_dart` and `qntgen_mbt` is prepared but not
+published yet; the pub.dev packages currently remain at `0.1.0`.
 
 In this repository:
 
@@ -210,7 +211,9 @@ The current npm release is
 includes the Swift target and build plugin plus Swift plugin and generated-code
 fixes. [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
 [`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt) remain the current
-pub.dev releases. Release details are in [`docs/release.md`](docs/release.md).
+pub.dev releases; a version-aligned pub.dev `0.2.1` release for both packages
+is prepared but not published yet. Release details are in
+[`docs/release.md`](docs/release.md).
 
 ## License
 

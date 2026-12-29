@@ -36,6 +36,9 @@ dart pub add --dev qntgen_mbt
 
 The npm `0.2.1` release includes the Swift target and build plugin, including
 the Swift plugin workflow below and the Xcode plugin and generated-code fixes.
+A version-aligned pub.dev `0.2.1` release for `qntgen_dart` and `qntgen_mbt` is
+prepared but not published yet; the pub.dev packages currently remain at
+`0.1.0`.
 
 The repository-local workflow below invokes workspace sources directly
 (`node packages/qntgen/dist/cli/index.js` and
