@@ -11,10 +11,10 @@ publishes; release automation stops at dry-run validation. A registry publish
 (`npm publish` / `dart pub publish`) is executed by a developer only after
 explicit approval of the version, the changelog, and the dry-run artifacts.
 
-Note on current package metadata: `packages/qntgen_dart/pubspec.yaml`
-contains `publish_to: none`. Removing that line is itself part of the
-explicitly-approved publishing step. (`packages/qntgen_mbt` has no
-`publish_to` restriction and can dry-run already.)
+Release-prep status: `packages/qntgen_dart/pubspec.yaml` no longer has
+`publish_to: none`, so both Dart packages can run `dart pub publish --dry-run`.
+Actual registry publication still stops here until the maintainer authenticates
+and approves the final dry-run artifacts.
 
 ## Toolchain pins (verify before anything else)
 

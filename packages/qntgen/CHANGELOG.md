@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to `qntgen` are documented in this file.
+
+## 0.1.0 - 2026-12-29
+
+- Initial version.
+- Deterministic Quint subset checker and lowering to Portable Model IR 0.2
+  using the pinned `@informalsystems/quint@0.35.1` CLI and lossless BigInt
+  JSON parsing.
+- Supported subset includes scalar/record/variant types and transparent type
+  aliases, pure defs/vals and local bindings, arbitrary-precision `+ - * / % ^`,
+  comparisons, short-circuit boolean operators (including n-ary `and`/`or`),
+  `if`/`else`, records, variants, `match`/`matchVariant`, guarded named actions
+  with simultaneous and conditional updates, action composition, `any`
+  dispatch, and `nondet ... oneOf(Set(...))` finite input bindings.
+- Structured diagnostics for unsupported or invalid input, schema + semantic
+  IR validation, deterministic source fingerprints, and `qntgen check` /
+  `qntgen compile` CLI plus programmatic TypeScript API.
