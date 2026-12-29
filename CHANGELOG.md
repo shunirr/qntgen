@@ -9,8 +9,9 @@ independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
 ## [0.2.0] - 2026-12-29
 
-Prepared for the npm release of `@shunirr/qntgen@0.2.0`. The pub.dev packages
-remain at `0.1.0` and are not part of this release.
+Published to npm as
+[`@shunirr/qntgen@0.2.0`](https://www.npmjs.com/package/@shunirr/qntgen). The
+pub.dev packages remain at `0.1.0` and are not part of this release.
 
 ### Added
 

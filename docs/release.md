@@ -11,10 +11,14 @@ The initial release, **v0.1.0**, was published on 2026-12-29:
   [`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt)
 - GitHub Release: <https://github.com/shunirr/qntgen/releases/tag/v0.1.0>
 
-The current preparation is an **npm-only v0.2.0 release** for
-`@shunirr/qntgen`. It adds the Swift generator and SwiftPM/Xcode build plugin.
-The npm release is not published yet; the registry still serves `0.1.0`. The
-pub.dev packages remain at `0.1.0` and are not included in this release.
+The next release, **v0.2.0**, was published to npm on 2026-12-29:
+
+- npm: [`@shunirr/qntgen@0.2.0`](https://www.npmjs.com/package/@shunirr/qntgen)
+- GitHub Release: <https://github.com/shunirr/qntgen/releases/tag/v0.2.0>
+
+The v0.2.0 release is npm-only and adds the Swift generator and
+SwiftPM/Xcode build plugin. The pub.dev packages remain at `0.1.0` and are
+not included in that release.
 
 ## Repository workflow
 
@@ -161,7 +165,7 @@ Verified for v0.1.0 and required for subsequent releases:
 6. **Stop for approval, then publish.** After the release PR is merged and the
    maintainer explicitly approves the version/changelog/dry-run artifacts,
    publish from the merged `main` commit (or a clean worktree at that commit).
-   For the current npm-only release, publish only `@shunirr/qntgen`:
+   For the npm-only v0.2.0 release, publish only `@shunirr/qntgen`:
 
    ```sh
    # npm (`@shunirr/qntgen`; executable name `qntgen`; scoped public package)
