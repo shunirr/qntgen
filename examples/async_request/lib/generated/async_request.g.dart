@@ -2,8 +2,8 @@
 // mainFile: examples/async_request/specs/async_request.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.1.0
-// fingerprint: 17f3717c023078256933c5e3d1f92315040598c31357934409cfe4e51d62b788
+// generatorVersion: 0.2.0
+// fingerprint: 84b9b602c44cf2263f5312117f82872de6a9aec860ea9096f5fb89f7a4443f4a
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {

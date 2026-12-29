@@ -44,7 +44,7 @@ Use exactly these versions; the toolchain is pinned so that regeneration is repr
 
 ## Quickstart
 
-Published packages (v0.1.0):
+Currently published packages (v0.1.0):
 
 ```sh
 # Frontend CLI + library (executable name is `qntgen`)
@@ -55,8 +55,9 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The published npm `0.1.0` CLI predates the Swift target. The repository build
-below includes it; npm publishing follows the separate release workflow.
+The npm `0.2.0` release preparation adds the Swift target and build plugin.
+It is not published yet, so the registry install above currently resolves to
+`0.1.0`. The pub.dev packages remain at `0.1.0` in this npm-only release.
 
 In this repository:
 
@@ -153,7 +154,7 @@ pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Quint coverage
 
-qntgen v0.1.0 supports an executable state-machine subset of Quint. The current
+qntgen supports an executable state-machine subset of Quint. The current
 coverage (with Portable Model IR 0.2) is:
 
 | Area | Supported / total | Coverage |
@@ -194,7 +195,7 @@ implementation. See [`docs/quint-coverage.md`](docs/quint-coverage.md) for the
 full itemized checklist and [`docs/supported-subset.md`](docs/supported-subset.md)
 for the exact contract and diagnostics.
 
-## Status (v0.1.0)
+## Status
 
 The supported subset now covers the constructs listed above, including integer
 division/modulo/exponentiation, variant `match`/`matchVariant`, conditional
@@ -204,10 +205,11 @@ module imports remain **not supported** — see
 [`docs/supported-subset.md`](docs/supported-subset.md) and
 [`docs/quint-coverage.md`](docs/quint-coverage.md).
 
-Published v0.1.0 packages: [`@shunirr/qntgen`](https://www.npmjs.com/package/@shunirr/qntgen) (npm),
-[`qntgen_dart`](https://pub.dev/packages/qntgen_dart) and
-[`qntgen_mbt`](https://pub.dev/packages/qntgen_mbt) (pub.dev). Release details
-are in [`docs/release.md`](docs/release.md).
+The npm `0.2.0` release is prepared but has not been published. The registry
+currently serves [`@shunirr/qntgen@0.1.0`](https://www.npmjs.com/package/@shunirr/qntgen);
+[`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt) remain the current
+pub.dev releases. Release details are in [`docs/release.md`](docs/release.md).
 
 ## License
 

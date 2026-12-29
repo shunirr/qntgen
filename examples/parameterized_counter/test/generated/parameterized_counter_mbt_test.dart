@@ -2,8 +2,8 @@
 // mainFile: examples/parameterized_counter/specs/parameterized_counter.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.1.0
-// fingerprint: 337573265af73581a02f78b1007d59202100b738ffa47020e269abcada58fa62
+// generatorVersion: 0.2.0
+// fingerprint: a62fc567e7a3148b6309e9f179de95f6b06e32db22f7ca0a44999cc959b5f4c0
 import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';
