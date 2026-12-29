@@ -23,8 +23,8 @@ pnpm install --frozen-lockfile
 pnpm --filter @shunirr/qntgen build   # produces packages/qntgen/dist/
 ```
 
-The registries currently serve npm `@shunirr/qntgen@0.2.1` and pub.dev
-`qntgen_dart@0.2.1` / `qntgen_mbt@0.2.1`:
+The registries currently serve npm `@shunirr/qntgen@0.2.2` and pub.dev
+`qntgen_dart@0.2.2` / `qntgen_mbt@0.2.2`:
 
 ```sh
 npm install -g @shunirr/qntgen
@@ -34,10 +34,10 @@ dart pub add --dev qntgen_dart
 dart pub add --dev qntgen_mbt
 ```
 
-The npm `0.2.1` release includes the Swift target and build plugin, including
-the Swift plugin workflow below and the Xcode plugin and generated-code fixes.
-An `0.2.2` release with the SwiftPM plugin entry-point fix and version-aligned
-Dart packages is prepared but not published yet.
+The npm `0.2.2` release includes the Swift target and build plugin, including
+the Swift plugin workflow below, the Xcode plugin and generated-code fixes, and
+the SwiftPM plugin entry-point fix. The pub.dev Dart packages are
+version-aligned at `0.2.2` with no API changes from `0.2.1`.
 
 The repository-local workflow below invokes workspace sources directly
 (`node packages/qntgen/dist/cli/index.js` and
@@ -184,7 +184,7 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 
 For `fvm dart test` to resolve imports, the harness directory must sit inside
 a Dart package whose `pubspec.yaml` depends on `test` and on `qntgen_mbt`
-(`qntgen_mbt: ^0.2.1` from pub.dev, or a path dependency during local
+(`qntgen_mbt: ^0.2.2` from pub.dev, or a path dependency during local
 development) and that can import the generated production code — pass
 `--package-name` in step 3 when `--out` is inside that package's `lib/`.
 `examples/counter` and `scripts/e2e.sh` show a complete, working wiring.
@@ -290,8 +290,7 @@ source. The plugin invokes the qntgen npm CLI during the app and test target
 builds; generated `.swift` files go to SwiftPM's build directory and do not
 need to be committed.
 
-After the `0.2.2` release is published, install Node.js 24,
-`@shunirr/qntgen@0.2.2`, and its peer dependency
+Install Node.js 24, `@shunirr/qntgen@0.2.2`, and its peer dependency
 `@informalsystems/quint` 0.35.1 in the app repository. The plugin does not download tools while building. It
 looks for the local npm installation at `node_modules/@shunirr/qntgen` and
 Quint at `node_modules/.bin/quint`.
