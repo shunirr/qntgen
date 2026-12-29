@@ -174,9 +174,7 @@ Future<void> _checkMutation(
     }
 
     for (final step in traceSteps) {
-      await _checkedProcess('pnpm', [
-        'exec',
-        'quint',
+      await _runQuint(repoRoot, [
         'run',
         spec.path,
         '--main',
@@ -188,7 +186,7 @@ Future<void> _checkMutation(
         '--max-steps=4',
         '--n-traces=1',
         '--out-itf=${p.join(traces.path, '${module}_${step}_{seq}.itf.json')}',
-      ], workingDirectory: repoRoot.path);
+      ]);
     }
 
     await mutate(project);
@@ -208,10 +206,7 @@ dependencies:
 dev_dependencies:
   test: ^1.34.0
 ''');
-    await _checkedProcess(Platform.resolvedExecutable, [
-      'pub',
-      'get',
-    ], workingDirectory: project.path);
+    await _dartPubGet(project.path);
 
     final analyzer = await Process.run(Platform.resolvedExecutable, [
       'analyze',
@@ -264,6 +259,36 @@ Future<void> _removeFrom(File file, String fragment) async {
     throw StateError('Generated source did not contain: $fragment');
   }
   await file.writeAsString(source.replaceFirst(fragment, ''));
+}
+
+Future<void> _dartPubGet(String workingDirectory) async {
+  final offline = await Process.run(Platform.resolvedExecutable, [
+    'pub',
+    'get',
+    '--offline',
+  ], workingDirectory: workingDirectory);
+  if (offline.exitCode == 0) return;
+  await _checkedProcess(Platform.resolvedExecutable, [
+    'pub',
+    'get',
+  ], workingDirectory: workingDirectory);
+}
+
+Future<void> _runQuint(Directory repoRoot, List<String> arguments) async {
+  final localBin = File(p.join(repoRoot.path, 'node_modules/.bin/quint'));
+  if (localBin.existsSync()) {
+    await _checkedProcess(
+      localBin.path,
+      arguments,
+      workingDirectory: repoRoot.path,
+    );
+    return;
+  }
+  await _checkedProcess('pnpm', [
+    'exec',
+    'quint',
+    ...arguments,
+  ], workingDirectory: repoRoot.path);
 }
 
 Future<void> _checkedProcess(

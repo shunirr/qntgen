@@ -627,6 +627,51 @@ function verifyApalacheToolchain() {
   }
 }
 
+function verifyQuintEvaluatorToolchain() {
+  const manifestPath = path.join(repoRoot, "scripts", "quint-evaluator-toolchain.json");
+  if (!existsSync(manifestPath)) {
+    fail("Missing scripts/quint-evaluator-toolchain.json.");
+    return;
+  }
+
+  let toolchain;
+  try {
+    toolchain = JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (error) {
+    fail(
+      `Invalid scripts/quint-evaluator-toolchain.json: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return;
+  }
+
+  if (toolchain.evaluatorVersion !== "v0.8.0") {
+    fail(
+      `Quint Rust evaluator must be pinned to v0.8.0 (found ${toolchain.evaluatorVersion ?? "<missing>"}).`,
+    );
+  }
+
+  const requiredTargets = [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-x64",
+  ];
+  for (const target of requiredTargets) {
+    const asset = toolchain.assets?.[target];
+    if (!asset || typeof asset !== "object") {
+      fail(`scripts/quint-evaluator-toolchain.json is missing asset entry for ${target}.`);
+      continue;
+    }
+    if (!asset.assetName || !asset.executable) {
+      fail(`scripts/quint-evaluator-toolchain.json asset ${target} must declare assetName and executable.`);
+    }
+    if (!/^[0-9a-f]{64}$/.test(asset.sha256 ?? "")) {
+      fail(`scripts/quint-evaluator-toolchain.json asset ${target} must have a lowercase 64-character SHA-256 pin.`);
+    }
+  }
+}
+
 function findDartPackageDirs() {
   const dirs = [];
   const skip = new Set(["node_modules", ".dart_tool", ".fvm", "build", "dist", ".git"]);
@@ -786,6 +831,7 @@ function verifyDartPackages() {
 const ghaSummary = verifyGitHubActions();
 const nodeSummary = verifyNodeAndPnpm();
 verifyApalacheToolchain();
+verifyQuintEvaluatorToolchain();
 const dartSummary = verifyDartPackages();
 
 if (errors.length > 0) {
