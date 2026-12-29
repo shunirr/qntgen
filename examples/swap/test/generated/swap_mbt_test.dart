@@ -2,8 +2,8 @@
 // mainFile: examples/swap/specs/swap.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.1.0
-// fingerprint: d63a94da7ca5aa235819ede2662504aaf14cc3ab1c5b9780af3b314647bc41df
+// generatorVersion: 0.2.0
+// fingerprint: 308eb92deafd515b9a2fdf25366cd6b688a62e64621fa77d981d7448806a80ca
 import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';

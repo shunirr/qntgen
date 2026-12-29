@@ -3,8 +3,8 @@
   "module": "counter",
   "source": {
     "quintVersion": "0.35.1",
-    "generatorVersion": "0.1.0",
-    "fingerprint": "b9441c7a6124cdec49e4d244e5486cc0b5cc6b9c2b14e42151b3895f4c7001e4",
+    "generatorVersion": "0.2.0",
+    "fingerprint": "3c6114f7bde76f53208c20dcb8e6738be36e14b3452f5dc034b17e3f1187803c",
     "mainFile": "tests/fixtures/phase0/counter.qnt"
   },
   "types": [],

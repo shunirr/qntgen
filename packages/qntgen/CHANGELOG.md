@@ -2,7 +2,7 @@
 
 All notable changes to `qntgen` are documented in this file.
 
-## Unreleased
+## 0.2.0 - 2026-12-29
 
 - Added `qntgen generate --target swift` and the `generateSwiftFiles` API.
   Generated model-namespaced source includes immutable model types and a pure

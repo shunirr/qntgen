@@ -409,7 +409,7 @@ test("regression: standalone npm package works outside the monorepo with bundled
       env: { ...process.env },
     });
     assert.equal(version.status, 0, `${version.stdout}\n${version.stderr}`);
-    assert.equal(version.stdout.trim(), "0.1.0");
+    assert.equal(version.stdout.trim(), "0.2.0");
 
     writeFileSync(
       path.join(isolated, "pack.qnt"),

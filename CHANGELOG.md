@@ -7,6 +7,22 @@ and this project aims to follow [Semantic Versioning](https://semver.org/) for
 the npm and pub.dev packages. The Portable Model IR contract is versioned
 independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
+## [0.2.0] - 2026-12-29
+
+Prepared for the npm release of `@shunirr/qntgen@0.2.0`. The pub.dev packages
+remain at `0.1.0` and are not part of this release.
+
+### Added
+
+- Swift backend: `qntgen generate --target swift` and the
+  `generateSwiftFiles` API emit model-namespaced production source and
+  specification-specific XCTest trace replay tests.
+- SwiftPM and Xcode `QntgenBuildPlugin` generation into build output, keeping
+  application `.qnt` files as the hand-written source of truth without
+  committing generated Swift files.
+- Exact Quint string equality in Swift, including nested records, variants,
+  states, and events.
+
 ## [0.1.0] - 2026-12-29
 
 Initial release. Published to npm as
@@ -119,9 +135,10 @@ to pub.dev as [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
 - Deferred, among others: `List`, general `Set`, `Map`, non-unit `Tuple`,
   collection operators/quantifiers, recursive `def`, lambdas/higher-order
   values, module imports, nested `any`, sequential `then`, temporal/fairness
-  properties, `build_runner` integration, and `Commands` side effects.
+  properties, Dart `build_runner` integration, and `Commands` side effects.
 - MBT conformance is finite-trace equivalence, not a correctness proof of the
   compiler; disabled-guard behavior must be covered by dedicated negative
   fixtures. See [`docs/usage.md`](docs/usage.md#known-mbt-limitations).
 
 [0.1.0]: https://github.com/shunirr/qntgen/releases/tag/v0.1.0
+[0.2.0]: https://github.com/shunirr/qntgen/releases/tag/v0.2.0
