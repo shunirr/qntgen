@@ -31,7 +31,7 @@
     "@informalsystems/quint": "0.35.1"
   },
   "devDependencies": {
-    "@types/node": "24.10.0"
+    "@types/node": "26.6.12"
   },
   "engines": {
     "node": ">=24"
