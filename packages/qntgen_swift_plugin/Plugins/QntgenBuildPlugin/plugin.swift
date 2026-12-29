@@ -38,7 +38,7 @@ extension QntgenBuildPlugin: XcodeBuildToolPlugin {
   func createBuildCommands(context: XcodePluginContext, target: XcodeTarget) throws -> [Command] {
     try commands(
       projectRoot: context.xcodeProject.directoryURL,
-      targetName: target.name,
+      targetName: target.displayName,
       workDirectory: context.pluginWorkDirectoryURL,
       tool: try context.tool(named: "QntgenPluginRunner").url,
     )

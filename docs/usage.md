@@ -54,7 +54,9 @@ pnpm exec quint run examples/counter/specs/counter.qnt --main counter --max-step
 Invariants and temporal properties are verified **here**, with Quint — they are
 not compiled into the generated implementation. `quint run` checks sampled
 executions; the full E2E suite also uses Apalache to check bounded executions
-through 10 steps.
+through 10 steps. `quint verify` writes its working artifacts to
+`_apalache-out/` in the current directory; add `_apalache-out/` to your
+project's `.gitignore` (this repository's root `.gitignore` already ignores it).
 
 ## Step 1 — Check types and the supported subset
 
@@ -335,25 +337,40 @@ let package = Package(
 
 The Xcode project workflow uses the same package dependency and applies
 `QntgenBuildPlugin` to the app and test targets from the target editor's Build
-Tool Plug-ins section. The plugin works with Swift tools 6.0 or newer. Xcode
-indexes generated declarations after the first build.
+Tool Plug-ins section. `sourceTarget` and `testTarget` match the target display
+names shown in Xcode and SwiftPM. The plugin works with Swift tools 6.0 or
+newer. Xcode indexes generated declarations after the first build.
 
 Each model is namespaced by its Quint module, so two models with the same
 record names and helper definitions can share a host target. For example, the
 counter machine is available as `CounterModel.CounterMachine`. Quint `int`
 values use `BigInt` from `attaswift/BigInt` 6.0.1; add its product to both host
-targets because generated MBT tests also decode integers.
+targets because generated MBT tests also decode integers. SwiftPM may emit a
+deprecation warning from BigInt 6.0.1's own manifest for older platform
+declarations; it comes from the pinned dependency, not from generated code.
+
+Generated records, variants, `State`, `Event`, `Transition`, and `Machine`
+conform to `Hashable` and `Sendable` (all are value types; `BigInt` also
+conforms). A generated `State` can be stored in a `Set` for BFS model checking,
+and generated values can cross Swift 6 concurrency boundaries. Generated hash
+values follow the same byte-exact string equality as `==`.
 
 The generated XCTest requires at least one `.json` trace and checks the initial
 state, every transition, and action coverage. Generate traces with the official
 Quint simulator, then run `QUINT_MBT_TRACE_DIR=build/traces swift test`. When
 there are multiple model entries, set `QUINT_MBT_TRACE_DIR_<MODEL>` for a
-model-specific trace directory.
+model-specific trace directory. Models with many always-enabled transitions may
+need longer simulation runs (`--max-steps`, more `--n-traces`, and an explicit
+`--max-samples`) to reach deeper states and cover every action. Action coverage
+can be relaxed for Swift tests with `--allow-uncovered` at `qntgen generate`
+time or `QUINT_MBT_ALLOW_UNCOVERED=true` at test runtime; do not ship relaxed
+runs as conformance evidence.
 
 The CLI also supports direct source generation with `qntgen generate --target
 swift` for environments that do not use SwiftPM plugins; this is an explicit
 manual generation path and writes into the directories given to `--out` and
-`--test-out`.
+`--test-out`. `--allow-uncovered` requires `--test-out` and bakes relaxed action
+coverage into the generated XCTest.
 
 The Swift generator revalidates Portable Model IR before writing output. Name
 collisions after Swift identifier conversion fail with

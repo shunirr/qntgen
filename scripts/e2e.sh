@@ -29,6 +29,20 @@ if ! command -v swift >/dev/null 2>&1; then
 fi
 swift --version
 
+if command -v xcode-select >/dev/null 2>&1 && command -v xcrun >/dev/null 2>&1; then
+  XCODE_DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
+  if [ -n "$XCODE_DEV_DIR" ]; then
+    XCODE_CONTENTS="$(cd "$XCODE_DEV_DIR/.." 2>/dev/null && pwd || true)"
+    XCODE_PLUGIN_API="$XCODE_CONTENTS/SharedFrameworks/SwiftPM.framework/Versions/A/SharedSupport/PluginAPI"
+    if [ -d "$XCODE_PLUGIN_API/XcodeProjectPlugin.swiftmodule" ]; then
+      echo "==> Swift plugin Xcode API typecheck"
+      xcrun swiftc -typecheck -parse-as-library -module-name QntgenBuildPlugin \
+        -package-description-version 6.0 -I "$XCODE_PLUGIN_API" \
+        "$REPO_ROOT/packages/qntgen_swift_plugin/Plugins/QntgenBuildPlugin/plugin.swift"
+    fi
+  fi
+fi
+
 echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
 node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
 
@@ -158,6 +172,7 @@ swift_module_name() {
     ledger) echo "Ledger" ;;
     swift_arithmetic) echo "SwiftArithmetic" ;;
     swift_unicode_strings) echo "SwiftUnicodeStrings" ;;
+    swift_hasher_field) echo "SwiftHasherField" ;;
     *) return 1 ;;
   esac
 }
@@ -284,6 +299,24 @@ pnpm exec quint run "$SWIFT_UNICODE_SPEC" --main swift_unicode_strings --mbt \
   --seed=0x42 --max-steps=10 --n-traces=5 --max-samples=100 \
   --out-itf="$SWIFT_UNICODE_TRACES/{seq}.itf.json"
 
+echo "==> Swift backend: fields named hasher do not shadow the hash parameter"
+SWIFT_HASHER_SPEC="tests/fixtures/swift/hasher_field.qnt"
+SWIFT_HASHER_MODULE="$(swift_module_name swift_hasher_field)"
+SWIFT_HASHER_GEN1="$TMP_DIR/swift-hasher1"
+SWIFT_HASHER_GEN2="$TMP_DIR/swift-hasher2"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_HASHER_SPEC" \
+  --main swift_hasher_field --target swift \
+  --out "$SWIFT_HASHER_GEN1/Sources/$SWIFT_HASHER_MODULE" \
+  --test-out "$SWIFT_HASHER_GEN1/Tests/${SWIFT_HASHER_MODULE}Tests" \
+  --swift-module "$SWIFT_HASHER_MODULE"
+node "$REPO_ROOT/packages/qntgen/dist/cli/index.js" generate "$SWIFT_HASHER_SPEC" \
+  --main swift_hasher_field --target swift \
+  --out "$SWIFT_HASHER_GEN2/Sources/$SWIFT_HASHER_MODULE" \
+  --test-out "$SWIFT_HASHER_GEN2/Tests/${SWIFT_HASHER_MODULE}Tests" \
+  --swift-module "$SWIFT_HASHER_MODULE"
+diff -ru "$SWIFT_HASHER_GEN1" "$SWIFT_HASHER_GEN2"
+collect_swift_package "$SWIFT_HASHER_GEN1" "$SWIFT_HASHER_MODULE"
+
 echo "==> SwiftPM build plugin: generated code stays in build output and models coexist"
 SWIFT_PLUGIN_APP="$TMP_DIR/swift-plugin-app"
 SWIFT_PLUGIN_PACKAGE_ID="${REPO_ROOT##*/}"
@@ -371,6 +404,7 @@ let package = Package(
     .target(name: "Ledger", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "SwiftArithmetic", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .target(name: "SwiftUnicodeStrings", dependencies: [.product(name: "BigInt", package: "BigInt")]),
+    .target(name: "SwiftHasherField", dependencies: [.product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "CounterTests", dependencies: ["Counter", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "TurnstileTests", dependencies: ["Turnstile", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwapTests", dependencies: ["Swap", .product(name: "BigInt", package: "BigInt")]),
@@ -379,9 +413,42 @@ let package = Package(
     .testTarget(name: "LedgerTests", dependencies: ["Ledger", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwiftArithmeticTests", dependencies: ["SwiftArithmetic", .product(name: "BigInt", package: "BigInt")]),
     .testTarget(name: "SwiftUnicodeStringsTests", dependencies: ["SwiftUnicodeStrings", .product(name: "BigInt", package: "BigInt")]),
+    .testTarget(name: "SwiftHasherFieldTests", dependencies: ["SwiftHasherField", .product(name: "BigInt", package: "BigInt")]),
   ],
 )
 SWIFT_PACKAGE
+
+cat > "$SWIFT_ROOT/Tests/SwiftUnicodeStringsTests/GeneratedTypesUsageTests.swift" <<'SWIFT_USAGE_TEST'
+import XCTest
+import SwiftUnicodeStrings
+
+final class GeneratedTypesUsageTests: XCTestCase {
+  private func requireSendable<T: Sendable>(_: T) {}
+
+  func testGeneratedTypesAreHashableAndSendable() {
+    let machine = SwiftUnicodeStringsModel.SwiftUnicodeStringsMachine()
+    let initial = machine.initial()
+    let event = SwiftUnicodeStringsModel.SwiftUnicodeStringsEvent.inspect
+    let transition = machine.reduce(initial, event)
+    requireSendable(machine)
+    requireSendable(initial)
+    requireSendable(event)
+    requireSendable(transition)
+    XCTAssertEqual(Set([initial]).count, 1)
+    XCTAssertEqual(Set([transition]).count, 1)
+
+    let record = SwiftUnicodeStringsModel.Label(text: "é")
+    let canonicalEquivalent = SwiftUnicodeStringsModel.Label(text: "e\u{0301}")
+    XCTAssertNotEqual(record, canonicalEquivalent)
+    var records: Set<SwiftUnicodeStringsModel.Label> = [record, canonicalEquivalent]
+    XCTAssertEqual(records.count, 2)
+    records.insert(SwiftUnicodeStringsModel.Label(text: "é"))
+    XCTAssertEqual(records.count, 2)
+    let variants: Set<SwiftUnicodeStringsModel.Caption> = [.plain("é"), .plain("e\u{0301}")]
+    XCTAssertEqual(variants.count, 2)
+  }
+}
+SWIFT_USAGE_TEST
 
 QUINT_MBT_TRACE_DIR_COUNTER="$TMP_DIR/traces-counter" \
 QUINT_MBT_TRACE_DIR_TURNSTILE="$TMP_DIR/traces-turnstile" \
@@ -392,6 +459,22 @@ QUINT_MBT_TRACE_DIR_LEDGER="$TMP_DIR/traces-ledger" \
 QUINT_MBT_TRACE_DIR_SWIFT_ARITHMETIC="$SWIFT_ARITHMETIC_TRACES" \
 QUINT_MBT_TRACE_DIR_SWIFT_UNICODE_STRINGS="$SWIFT_UNICODE_TRACES" \
   swift test --package-path "$SWIFT_ROOT" --quiet
+
+COUNTER_PARTIAL_TRACES="$TMP_DIR/traces-counter-partial"
+mkdir -p "$COUNTER_PARTIAL_TRACES"
+pnpm exec quint run "$REPO_ROOT/examples/counter/specs/counter.qnt" --main counter --mbt \
+  --seed=0x42 --max-steps=1 --n-traces=1 --max-samples=100 \
+  --out-itf="$COUNTER_PARTIAL_TRACES/{seq}.itf.json"
+if QUINT_MBT_TRACE_DIR_COUNTER="$COUNTER_PARTIAL_TRACES" \
+  swift test --package-path "$SWIFT_ROOT" --filter CounterMBTTests \
+  >"$TMP_DIR/swift-partial-require.log" 2>&1; then
+  echo "Swift MBT conformance unexpectedly passed without all actions covered" >&2
+  exit 1
+fi
+grep -q "Quint traces did not cover all actions" "$TMP_DIR/swift-partial-require.log"
+QUINT_MBT_ALLOW_UNCOVERED=true \
+QUINT_MBT_TRACE_DIR_COUNTER="$COUNTER_PARTIAL_TRACES" \
+  swift test --package-path "$SWIFT_ROOT" --filter CounterMBTTests --quiet
 
 if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
   echo "==> 6. Conformance tests"

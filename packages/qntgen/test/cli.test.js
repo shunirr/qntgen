@@ -140,6 +140,65 @@ test("qntgen generate emits Swift source and an optional host-app XCTest", () =>
   }
 });
 
+test("qntgen generate supports --allow-uncovered for Swift MBT tests", () => {
+  const temp = withTempQuintFiles({});
+  try {
+    const sourceDirectory = path.join(temp.dir, "Sources");
+    const testDirectory = path.join(temp.dir, "Tests");
+    const result = runCli([
+      "generate",
+      "examples/counter/specs/counter.qnt",
+      "--main",
+      "counter",
+      "--target",
+      "swift",
+      "--out",
+      sourceDirectory,
+      "--test-out",
+      testDirectory,
+      "--swift-module",
+      "CoverageHost",
+      "--allow-uncovered",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const testSource = readFileSync(path.join(testDirectory, "counter_mbt_tests.swift"), "utf8");
+    assert.match(testSource, /let allowUncovered = true \|\| ProcessInfo\.processInfo\.environment\["QUINT_MBT_ALLOW_UNCOVERED"\] == "true"/);
+    assert.match(testSource, /if !allowUncovered \{/);
+  } finally {
+    temp.cleanup();
+  }
+});
+
+test("qntgen generate validates --allow-uncovered usage", () => {
+  const onCheck = runCli(["check", "examples/counter/specs/counter.qnt", "--allow-uncovered"]);
+  assert.equal(onCheck.status, 1);
+  assert.match(onCheck.stderr, /--allow-uncovered can only be used with generate/);
+
+  const withEquals = runCli([
+    "generate",
+    "examples/counter/specs/counter.qnt",
+    "--target",
+    "swift",
+    "--out",
+    "/tmp/unused",
+    "--allow-uncovered=true",
+  ]);
+  assert.equal(withEquals.status, 1);
+  assert.match(withEquals.stderr, /--allow-uncovered does not take a value/);
+
+  const withoutTestOut = runCli([
+    "generate",
+    "examples/counter/specs/counter.qnt",
+    "--target",
+    "swift",
+    "--out",
+    "/tmp/unused",
+    "--allow-uncovered",
+  ]);
+  assert.equal(withoutTestOut.status, 1);
+  assert.match(withoutTestOut.stderr, /--allow-uncovered requires --test-out/);
+});
+
 test("qntgen generate requires an implemented target", () => {
   const noTarget = runCli(["generate", "examples/counter/specs/counter.qnt", "--out", "/tmp/no-target"]);
   assert.equal(noTarget.status, 1);
@@ -195,12 +254,60 @@ test("qntgen Swift target emits byte-exact equality for Unicode strings and cont
     assert.match(source, /qntgenStringEquals\(state\.plain, "é"\)/);
     assert.match(source, /recordEqual: \(state\.label == SwiftUnicodeStringsModel\.Label\(text: "é"\)\)/);
     assert.match(source, /variantEqual: \(state\.caption == \.plain\("é"\)\)/);
+    assert.match(source, /public struct Label: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /public enum Caption: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /public struct SwiftUnicodeStringsState: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /public enum SwiftUnicodeStringsEvent: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /public enum SwiftUnicodeStringsTransition: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /public struct SwiftUnicodeStringsMachine: Swift.Hashable, Swift.Sendable/);
+    assert.match(source, /hasher\.combine\(Swift\.Array\(self\.text\.utf8\)\)/);
+    assert.match(source, /hasher\.combine\(Swift\.Array\(self\.plain\.utf8\)\)/);
+    assert.match(source, /hasher\.combine\(Swift\.Array\(_qntgenHash0\.utf8\)\)/);
     assert.match(source, /public static func == \(lhs: Label, rhs: Label\)/);
     assert.match(source, /public static func == \(lhs: Caption, rhs: Caption\)/);
     assert.match(source, /public enum SwiftUnicodeStringsModel/);
     assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsModel\.SwiftUnicodeStringsState, rhs: SwiftUnicodeStringsModel\.SwiftUnicodeStringsState\)/);
     assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsEvent, rhs: SwiftUnicodeStringsEvent\)/);
     assert.match(readFileSync(path.join(testDirectory, "swift_unicode_strings_mbt_tests.swift"), "utf8"), /@testable import UnicodeHost/);
+    const testSource = readFileSync(path.join(testDirectory, "swift_unicode_strings_mbt_tests.swift"), "utf8");
+    assert.match(testSource, /let allowUncovered = false \|\| ProcessInfo\.processInfo\.environment\["QUINT_MBT_ALLOW_UNCOVERED"\] == "true"/);
+    assert.match(testSource, /if !allowUncovered \{/);
+  } finally {
+    temp.cleanup();
+  }
+});
+
+test("qntgen Swift hashing handles fields and types that shadow hasher", () => {
+  const temp = withTempQuintFiles({});
+  try {
+    const sourceDirectory = path.join(temp.dir, "Sources");
+    const testDirectory = path.join(temp.dir, "Tests");
+    const result = runCli([
+      "generate",
+      "tests/fixtures/swift/hasher_field.qnt",
+      "--main",
+      "swift_hasher_field",
+      "--target",
+      "swift",
+      "--out",
+      sourceDirectory,
+      "--test-out",
+      testDirectory,
+      "--swift-module",
+      "HasherHost",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const source = readFileSync(path.join(sourceDirectory, "swift_hasher_field.swift"), "utf8");
+    assert.match(source, /public struct Hasher: Swift\.Hashable, Swift\.Sendable/);
+    assert.match(source, /public struct Hashable: Swift\.Hashable, Swift\.Sendable/);
+    assert.match(source, /public struct Sendable: Swift\.Hashable, Swift\.Sendable/);
+    assert.match(source, /public struct Array: Swift\.Hashable, Swift\.Sendable/);
+    assert.match(source, /public func hash\(into hasher: inout Swift\.Hasher\)/);
+    assert.doesNotMatch(source, /inout Hasher/);
+    assert.match(source, /hasher\.combine\(Swift\.Array\(self\.hasher\.utf8\)\)/);
+    assert.doesNotMatch(source, /hasher\.combine\(Array\(/);
+    assert.match(source, /hasher\.combine\(self\.box\)/);
+    assert.match(source, /hasher\.combine\(self\.typed\)/);
   } finally {
     temp.cleanup();
   }

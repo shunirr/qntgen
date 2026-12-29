@@ -52,9 +52,15 @@ let package = Package(
 
 The test target uses the generated `@testable import` harness. Quint traces
 can be replayed by setting `QUINT_MBT_TRACE_DIR` when running `swift test`.
+Generated types conform to `Hashable` and `Sendable`, so states can be used in
+sets for BFS checks and across Swift 6 concurrency boundaries. If a deep model
+cannot cover every action with the chosen trace campaign, relax action coverage
+with `QUINT_MBT_ALLOW_UNCOVERED=true` at test runtime; do not use relaxed runs
+as conformance evidence.
 
 For an Xcode project, add this package as a package dependency and apply
 `QntgenBuildPlugin` to the app and test targets in the Xcode target editor's
-Build Tool Plug-ins section. Add `Specs/counter.qnt` and `qntgen.json` to the
+Build Tool Plug-ins section. `sourceTarget` and `testTarget` match the target
+display names shown in Xcode. Add `Specs/counter.qnt` and `qntgen.json` to the
 project repository; the plugin reads the configuration and declared model
 inputs without copying generated code into source control.

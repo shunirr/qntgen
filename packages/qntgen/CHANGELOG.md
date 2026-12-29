@@ -2,6 +2,13 @@
 
 All notable changes to `qntgen` are documented in this file.
 
+## Unreleased
+
+- Fixed `QntgenBuildPlugin` Xcode project builds by matching `XcodeTarget.displayName` instead of the unavailable `name`.
+- Added `Hashable` and `Sendable` conformances to generated Swift types, with hashing consistent with exact UTF-8 string equality.
+- Added `--allow-uncovered` and `QUINT_MBT_ALLOW_UNCOVERED=true` coverage relaxation for generated Swift MBT tests.
+- Documented `_apalache-out/` as a `quint verify` artifact to add to `.gitignore`.
+
 ## 0.2.0 - 2026-12-29
 
 - Added `qntgen generate --target swift` and the `generateSwiftFiles` API.
