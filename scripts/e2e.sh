@@ -17,6 +17,9 @@ fi
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
+echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
+node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
+
 echo "==> 1. Frontend typecheck & unit/PBT/regression tests"
 pnpm --filter qntgen typecheck
 pnpm --filter qntgen test
@@ -24,7 +27,7 @@ pnpm --filter qntgen test
 echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted MbtCampaignMachine)"
 (
   cd "$REPO_ROOT/packages/qntgen_mbt"
-  run_dart pub get
+  run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
   run_dart test
@@ -33,7 +36,7 @@ echo "==> 2. qntgen_mbt analyze, format check & tests (including self-hosted Mbt
 echo "==> 3. qntgen_dart analyze, format check & PBT/regression tests"
 (
   cd "$REPO_ROOT/packages/qntgen_dart"
-  run_dart pub get
+  run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
   run_dart test
@@ -62,7 +65,7 @@ pnpm exec quint run "$REPO_ROOT/specs/mbt_replay_protocol.qnt" --main mbt_replay
   --out-itf="$TRACE_DIR_SPEC/mbt_replay_protocol_{seq}.itf.json"
 (
   cd "$REPO_ROOT/specs"
-  run_dart pub get
+  run_dart pub get --enforce-lockfile
   run_dart analyze
   run_dart format --output=none --set-exit-if-changed .
   QUINT_MBT_TRACE_DIR="$TRACE_DIR_SPEC" run_dart test
@@ -130,7 +133,7 @@ for ex in "${EXAMPLES[@]}"; do
   # Dart analyze, format check, and full MBT + usage test suite
   (
     cd "$EX_DIR"
-    run_dart pub get
+    run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
     QUINT_MBT_TRACE_DIR="$TRACE_DIR" run_dart test
@@ -141,7 +144,7 @@ if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
   echo "==> 6. Conformance tests"
   (
     cd "$REPO_ROOT/tests/conformance"
-    run_dart pub get
+    run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
     run_dart test
@@ -152,7 +155,7 @@ if [ -f "$REPO_ROOT/tests/mutation/pubspec.yaml" ]; then
   echo "==> 7. Generated-code mutation negative control tests"
   (
     cd "$REPO_ROOT/tests/mutation"
-    run_dart pub get
+    run_dart pub get --enforce-lockfile
     run_dart analyze
     run_dart format --output=none --set-exit-if-changed .
     run_dart test

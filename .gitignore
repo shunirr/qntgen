@@ -1,5 +1,6 @@
 node_modules/
 .dart_tool/
+.fvm/
 build/
 dist/
 *.quint-ir.json

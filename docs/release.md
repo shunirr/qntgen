@@ -75,14 +75,15 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
 2. **Run the full verification suite:**
 
    ```sh
+   node scripts/verify_supply_chain.mjs
+   gh actions-lock --verify --fail-on-warning
    pnpm --filter qntgen typecheck && pnpm --filter qntgen test
-   (cd packages/qntgen_mbt && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
-   (cd packages/qntgen_dart && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+   (cd packages/qntgen_mbt && fvm dart pub get --enforce-lockfile && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
+   (cd packages/qntgen_dart && fvm dart pub get --enforce-lockfile && fvm dart analyze && fvm dart format --output=none --set-exit-if-changed . && fvm dart test)
    bash scripts/e2e.sh
    ```
 
-   All must pass; CI (`.github/workflows/ci.yml`) runs the same set on the
-   release commit.
+   All must pass; CI (`.github/workflows/ci.yml` and `.github/workflows/security.yml`) runs the same set on the release commit.
 
 3. **Finalize the changelog.** Ensure `CHANGELOG.md` has an accurate
    `[0.1.0]` entry with the release date and the implemented capabilities —
@@ -119,8 +120,8 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
    tag to the maintainer. Only after explicit approval:
 
    ```sh
-   # npm (packages/qntgen, after pnpm --filter qntgen build):
-   (cd packages/qntgen && npm pack && npm publish --access public)
+   # npm (packages/qntgen, after pnpm --filter qntgen build; pass --provenance from OIDC-enabled CI):
+   (cd packages/qntgen && npm pack && npm publish --provenance --access public)
 
    # pub.dev (each package, with publish_to: none removed where applicable):
    (cd packages/qntgen_mbt && fvm dart pub publish)

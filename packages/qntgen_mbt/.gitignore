@@ -1,2 +1,2 @@
-# Dart library package: the dependency lockfile is not committed.
-pubspec.lock
+# Enforce lockfile verification in CI/E2E (dart pub publish excludes pubspec.lock automatically).
+

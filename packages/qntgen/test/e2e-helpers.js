@@ -17,17 +17,35 @@ import { repoRoot } from "./helpers.js";
 let cachedDartRuntime;
 
 /**
- * Resolve the pinned Dart SDK through fvm when available, otherwise fall back
+ * Resolve the pinned Dart SDK through fvm (evaluated at repoRoot so .fvmrc
+ * applies even when callers run inside temporary directories), falling back
  * to a dart executable on PATH.
  */
 export function resolveDartRuntime() {
   if (cachedDartRuntime) return cachedDartRuntime;
+  const fvmWhich = spawnSync("fvm", ["exec", "which", "dart"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (!fvmWhich.error && fvmWhich.status === 0) {
+    const resolved = fvmWhich.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .pop();
+    if (resolved && existsSync(resolved)) {
+      cachedDartRuntime = { command: resolved, prefix: [] };
+      return cachedDartRuntime;
+    }
+  }
   const candidates = [
     { command: "fvm", args: ["dart", "--version"], prefix: ["dart"] },
     { command: "dart", args: ["--version"], prefix: [] },
   ];
   for (const candidate of candidates) {
     const result = spawnSync(candidate.command, candidate.args, {
+      cwd: repoRoot,
       encoding: "utf8",
       maxBuffer: 8 * 1024 * 1024,
     });
@@ -71,7 +89,15 @@ export function dartPubGet(packageDir) {
 }
 
 const dartToolDir = path.join(repoRoot, "packages", "qntgen_dart", ".dart_tool");
-const generatedKernelCache = path.join(dartToolDir, "qntgen-generate-snapshot.dill");
+
+function getGeneratedKernelCachePath() {
+  const versionResult = runDart(["--version"], { cwd: repoRoot });
+  const versionTag =
+    versionResult.status === 0
+      ? versionResult.stdout.trim().replace(/[^a-zA-Z0-9._-]+/g, "_")
+      : "unknown";
+  return path.join(dartToolDir, `qntgen-generate-snapshot-${versionTag}.dill`);
+}
 
 function walkFiles(root, extension) {
   const files = [];
@@ -114,6 +140,7 @@ export function getGenerateKernel() {
       newestSource = Math.max(newestSource, statSync(source).mtimeMs);
     }
   }
+  const generatedKernelCache = getGeneratedKernelCachePath();
   if (
     existsSync(generatedKernelCache) &&
     statSync(generatedKernelCache).mtimeMs >= newestSource
