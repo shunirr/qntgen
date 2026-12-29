@@ -152,6 +152,35 @@ test("qntgen generate requires an implemented target", () => {
   assert.match(unknownTarget.stderr, /generate currently requires --target swift/);
 });
 
+test("qntgen Swift target emits byte-exact equality for Unicode strings and containers", () => {
+  const temp = withTempQuintFiles({});
+  try {
+    const output = path.join(temp.dir, "swift-package");
+    const result = runCli([
+      "generate",
+      "tests/fixtures/swift/unicode_strings.qnt",
+      "--main",
+      "swift_unicode_strings",
+      "--target",
+      "swift",
+      "--out",
+      output,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const source = readFileSync(path.join(output, "Sources", "SwiftUnicodeStrings", "swift_unicode_strings.swift"), "utf8");
+    assert.match(source, /left\.utf8\.elementsEqual\(right\.utf8\)/);
+    assert.match(source, /qntgenStringEquals\(state\.plain, "é"\)/);
+    assert.match(source, /recordEqual: \(state\.label == Label\(text: "é"\)\)/);
+    assert.match(source, /variantEqual: \(state\.caption == \.plain\("é"\)\)/);
+    assert.match(source, /public static func == \(lhs: Label, rhs: Label\)/);
+    assert.match(source, /public static func == \(lhs: Caption, rhs: Caption\)/);
+    assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsState, rhs: SwiftUnicodeStringsState\)/);
+    assert.match(source, /public static func == \(lhs: SwiftUnicodeStringsEvent, rhs: SwiftUnicodeStringsEvent\)/);
+  } finally {
+    temp.cleanup();
+  }
+});
+
 test("qntgen check succeeds for valid fixture and fails for invalid input", () => {
   const ok = runCli(["check", fixturePath("counter.qnt"), "--main", "counter"]);
   assert.equal(ok.status, 0, ok.stderr);

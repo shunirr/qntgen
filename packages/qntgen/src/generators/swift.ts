@@ -110,6 +110,7 @@ class SwiftNames {
     if (usesBinaryOp(ir, "div")) this.claimTop("qntgenDiv", "generated division helper");
     if (usesBinaryOp(ir, "mod")) this.claimTop("qntgenMod", "generated modulus helper");
     if (usesBinaryOp(ir, "pow")) this.claimTop("qntgenPow", "generated exponentiation helper");
+    this.claimTop("qntgenStringEquals", "generated string equality helper");
     for (const type of ir.types) {
       const candidate = this.claimTop(className(type.name), type.name);
       this.types.set(type.id, candidate);
@@ -316,6 +317,12 @@ class SwiftEmitter {
         "}",
       );
     }
+    out.push(
+      "",
+      "private func qntgenStringEquals(_ left: String, _ right: String) -> Bool {",
+      "  return left.utf8.elementsEqual(right.utf8)",
+      "}",
+    );
     return `${out.join("\n")}\n`;
   }
 
@@ -346,7 +353,15 @@ class SwiftEmitter {
         const fieldName = this.recordField(type.id, field.name);
         lines.push(`    self.${fieldName} = ${fieldName}`);
       }
-      lines.push("  }", "}");
+      lines.push("  }", "", `  public static func == (lhs: ${name}, rhs: ${name}) -> Bool {`);
+      const comparisons = type.fields.map((field) =>
+        this.valueEquality(
+          field.type,
+          `lhs.${this.recordField(type.id, field.name)}`,
+          `rhs.${this.recordField(type.id, field.name)}`,
+        ),
+      );
+      lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "}");
       return lines.join("\n");
     }
     const cases = type.cases.map((variantCase) => {
@@ -355,7 +370,28 @@ class SwiftEmitter {
         ? `  case ${caseName}`
         : `  case ${caseName}(${this.names.type(variantCase.payload)})`;
     });
-    return [`public enum ${name}: Equatable {`, ...cases, `}`].join("\n");
+    const lines = [
+      `public enum ${name}: Equatable {`,
+      ...cases,
+      "",
+      `  public static func == (lhs: ${name}, rhs: ${name}) -> Bool {`,
+      "    switch (lhs, rhs) {",
+    ];
+    type.cases.forEach((variantCase, index) => {
+      const caseName = this.variantCase(type.id, variantCase.tag);
+      if (variantCase.payload.kind === "unit") {
+        lines.push(`    case (.${caseName}, .${caseName}): return true`);
+      } else {
+        const left = `_qntgenLeft${index}`;
+        const right = `_qntgenRight${index}`;
+        lines.push(
+          `    case (.${caseName}(let ${left}), .${caseName}(let ${right})):`,
+          `      return ${this.valueEquality(variantCase.payload, left, right)}`,
+        );
+      }
+    });
+    lines.push("    default: return false", "    }", "  }", "}");
+    return lines.join("\n");
   }
 
   private emitDefinition(definition: IrDefinition): string {
@@ -386,7 +422,15 @@ class SwiftEmitter {
       const name = this.stateField(field.id);
       lines.push(`    self.${name} = ${name}`);
     }
-    lines.push("  }", "}");
+    lines.push("  }", "", `  public static func == (lhs: ${this.names.state}, rhs: ${this.names.state}) -> Bool {`);
+    const comparisons = this.ir.state.map((field) =>
+      this.valueEquality(
+        field.type,
+        `lhs.${this.stateField(field.id)}`,
+        `rhs.${this.stateField(field.id)}`,
+      ),
+    );
+    lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "}");
     return lines.join("\n");
   }
 
@@ -403,7 +447,21 @@ class SwiftEmitter {
         lines.push(`  case ${caseName}(${parameters})`);
       }
     }
-    lines.push("}");
+    lines.push("", `  public static func == (lhs: ${this.names.event}, rhs: ${this.names.event}) -> Bool {`, "    switch (lhs, rhs) {");
+    for (const action of this.ir.actions) {
+      const caseName = this.actionName(action.id);
+      if (action.parameters.length === 0) {
+        lines.push(`    case (.${caseName}, .${caseName}): return true`);
+        continue;
+      }
+      const leftBindings = action.parameters.map((_, index) => `_qntgenLeft${index}`);
+      const rightBindings = action.parameters.map((_, index) => `_qntgenRight${index}`);
+      lines.push(
+        `    case (.${caseName}(${leftBindings.map((name) => `let ${name}`).join(", ")}), .${caseName}(${rightBindings.map((name) => `let ${name}`).join(", ")})):`,
+        `      return ${action.parameters.map((parameter, index) => this.valueEquality(parameter.type, leftBindings[index]!, rightBindings[index]!)).join(" && ")}`,
+      );
+    }
+    lines.push("    default: return false", "    }", "  }", "}");
     return lines.join("\n");
   }
 
@@ -513,8 +571,8 @@ class SwiftEmitter {
           case "div": return `qntgenDiv(${left}, ${right})`;
           case "mod": return `qntgenMod(${left}, ${right})`;
           case "pow": return `qntgenPow(${left}, ${right})`;
-          case "eq": return `(${left} == ${right})`;
-          case "neq": return `(${left} != ${right})`;
+          case "eq": return this.valueEquality(expression.left.type, left, right);
+          case "neq": return `!(${this.valueEquality(expression.left.type, left, right)})`;
           case "lt": return `(${left} < ${right})`;
           case "lte": return `(${left} <= ${right})`;
           case "gt": return `(${left} > ${right})`;
@@ -617,6 +675,10 @@ class SwiftEmitter {
     const type = this.ir.types.find((candidate) => candidate.id === id);
     if (type === undefined) throw new Error(`Missing validated type ${id}.`);
     return type;
+  }
+
+  private valueEquality(type: IrType, left: string, right: string): string {
+    return type.kind === "str" ? `qntgenStringEquals(${left}, ${right})` : `(${left} == ${right})`;
   }
 
   private stateField(id: string): string {
