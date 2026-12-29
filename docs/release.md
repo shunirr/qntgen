@@ -20,10 +20,14 @@ The v0.2.0 release is npm-only and adds the Swift generator and
 SwiftPM/Xcode build plugin. The pub.dev packages remain at `0.1.0` and are
 not included in that release.
 
-The current preparation is an **npm-only v0.2.1 release** for
-`@shunirr/qntgen`. It includes Swift plugin and generated-code fixes. The npm
-release is not published yet; the registry still serves `0.2.0`. The pub.dev
-packages remain at `0.1.0` and are not included in this release.
+The next release, **v0.2.1**, was published to npm on 2026-12-29:
+
+- npm: [`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen)
+- GitHub Release: <https://github.com/shunirr/qntgen/releases/tag/v0.2.1>
+
+The v0.2.1 release is npm-only and includes Swift plugin and generated-code
+fixes. The pub.dev packages remain at `0.1.0` and are not included in that
+release.
 
 ## Repository workflow
 
