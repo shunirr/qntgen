@@ -14,7 +14,7 @@ Install exactly the pinned toolchain:
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` (installed by `pnpm install`; run via `pnpm exec quint`) |
-| Dart SDK | `3.9.2` via `fvm dart` (Flutter `3.35.7`) |
+| Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 ```sh
 pnpm install --frozen-lockfile
@@ -230,7 +230,7 @@ Frontend diagnostics are printed as `error[CODE]: message` with `file`,
 
 Version mismatches are the most common root cause: the frontend, generator,
 and traces must all come from the pinned versions (Quint `0.35.1`, IR `0.1`,
-generator `0.1.0`, Dart `3.9.2`). `qntgen --version` prints the
+generator `0.1.0`, Dart `3.11.5`). `qntgen --version` prints the
 generator version.
 
 ## Known MBT limitations

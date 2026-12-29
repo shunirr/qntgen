@@ -682,7 +682,7 @@ dependencies:
   qntgen_mbt:
     path: ${mbtPackage.resolveSymbolicLinksSync()}
 dev_dependencies:
-  test: ^1.31.0
+  test: ^1.34.0
 ''',
     );
     var pubGet = await Process.run(Platform.resolvedExecutable, [

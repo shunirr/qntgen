@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';
 import 'package:test/test.dart';
+
 import './async_request.mbt.g.dart';
 
 void main() {

@@ -200,7 +200,7 @@ export function writeDartPackage(packageDir, packageName) {
       "dev_dependencies:",
       "  qntgen_mbt:",
       `    path: ${mbtPath}`,
-      "  test: ^1.31.0",
+      "  test: ^1.34.0",
       "",
     ].join("\n"),
     "utf8",

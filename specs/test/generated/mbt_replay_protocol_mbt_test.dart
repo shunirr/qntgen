@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:qntgen_mbt/qntgen_mbt.dart';
 import 'package:test/test.dart';
+
 import './mbt_replay_protocol.mbt.g.dart';
 
 void main() {

@@ -6,7 +6,7 @@ Instructions for contributors and coding agents working in this repository.
 
 - **Pinned Toolchain**:
   - Node.js 24 (`24.16.0` verified), `pnpm` (`9.15.1`), `@informalsystems/quint` pinned to `0.35.1` (`pnpm exec quint`).
-  - Dart SDK `3.9.2` via `fvm dart` (`3.35.7` Flutter / `3.9.2` Dart).
+  - Dart SDK `3.11.5` via `fvm dart` (`3.41.9` Flutter / `3.11.5` Dart).
 - **Deterministic Compilation Only**:
   - Normal code generation (`qntgen`, `qntgen_dart`) must NEVER call LLMs, AI APIs, or use heuristic guessing.
   - Unsupported, non-executable, or ambiguous Quint constructs must fail with structured diagnostics. Never substitute `TODO`, `null`, `true`, or empty stubs.

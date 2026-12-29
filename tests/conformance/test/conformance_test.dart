@@ -189,7 +189,7 @@ dependencies:
   qntgen_mbt:
     path: ${p.join(repoRoot.path, 'packages/qntgen_mbt')}
 dev_dependencies:
-  test: ^1.31.0
+  test: ^1.34.0
 ''');
 }
 

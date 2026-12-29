@@ -638,11 +638,11 @@ function verifyPubspecYaml(relDir) {
 function verifyDartPackages() {
   const fvmrcPath = path.join(repoRoot, ".fvmrc");
   if (!existsSync(fvmrcPath)) {
-    fail("Missing .fvmrc pinning Flutter 3.35.7 / Dart 3.9.2.");
+    fail("Missing .fvmrc pinning Flutter 3.41.9 / Dart 3.11.5.");
   } else {
     const fvmrc = JSON.parse(readFileSync(fvmrcPath, "utf8"));
-    if (fvmrc.flutter !== "3.35.7") {
-      fail(`.fvmrc must pin flutter 3.35.7 (found ${fvmrc.flutter}).`);
+    if (fvmrc.flutter !== "3.41.9") {
+      fail(`.fvmrc must pin flutter 3.41.9 (found ${fvmrc.flutter}).`);
     }
   }
 
@@ -662,8 +662,8 @@ function verifyDartPackages() {
       fail(`Unable to run 'fvm dart --version' or 'dart --version': ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  if (dartVersion !== null && !dartVersion.includes("Dart SDK version: 3.9.2 ")) {
-    fail(`Dart SDK version must be 3.9.2 (found ${dartVersion}).`);
+  if (dartVersion !== null && !dartVersion.includes("Dart SDK version: 3.11.5 ")) {
+    fail(`Dart SDK version must be 3.11.5 (found ${dartVersion}).`);
   }
 
   const dirs = findDartPackageDirs();

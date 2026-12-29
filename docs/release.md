@@ -23,7 +23,7 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` |
-| Dart SDK | `3.9.2` via `fvm dart` (Flutter `3.35.7`) |
+| Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 ## v0.1.0 release gate
 
@@ -115,7 +115,7 @@ explicitly-approved publishing step. (`packages/qntgen_mbt` has no
    for the npm package; no test fixture files inside the Dart packages via
    `.pubignore`, with only `qntgen_mbt/lib/src/generated/mbt_campaign.g.dart`
    retained as its self-hosted campaign machine), license presence, dependency
-   bounds compatible with Dart `3.9.2`, and repository URLs.
+   bounds compatible with Dart `3.11.5`, and repository URLs.
 
 6. **Stop for approval.** Present the dry-run results, the changelog, and the
    tag to the maintainer. Only after explicit approval:

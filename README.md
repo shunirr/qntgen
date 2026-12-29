@@ -35,14 +35,14 @@ Supporting directories: [`examples/`](examples) (self-contained Quint + Dart con
 | Node.js | `24.16.0` |
 | pnpm | `9.15.1` |
 | `@informalsystems/quint` | `0.35.1` (run via `pnpm exec quint`) |
-| Dart SDK | `3.9.2` via `fvm dart` (Flutter `3.35.7`) |
+| Dart SDK | `3.11.5` via `fvm dart` (Flutter `3.41.9`) |
 
 Use exactly these versions; the toolchain is pinned so that regeneration is reproducible byte for byte.
 
 ## Quickstart
 
 ```sh
-# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.9.2 (via fvm), then:
+# 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), then:
 pnpm install --frozen-lockfile
 
 # One-command end-to-end conformance (counter example: check → IR → Dart →

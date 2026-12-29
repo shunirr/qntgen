@@ -34,7 +34,7 @@ and Dart dependencies:
   `https://pub.dev`, disallows `dependency_overrides` and `git` dependencies,
   and verifies lockfiles via `dart pub get --enforce-lockfile`.
 - **Pinned toolchain**: Node.js `24.16.0`, pnpm `9.15.1`,
-  `@informalsystems/quint` `0.35.1`, and Dart `3.9.2` (`.fvmrc` Flutter
-  `3.35.7`) are checked against exact versions on every run.
+  `@informalsystems/quint` `0.35.1`, and Dart `3.11.5` (`.fvmrc` Flutter
+  `3.41.9`) are checked against exact versions on every run.
 - **Dependency cooldowns**: `.github/dependabot.yml` enforces a 7-day cooldown
   window before proposing routine dependency updates.
