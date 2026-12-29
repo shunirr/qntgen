@@ -1,5 +1,5 @@
 name: qntgen_dart
-version: 0.1.0
+version: 0.2.1
 description: Deterministic Dart code generator for Portable Model IR.
 license: MIT
 repository: https://github.com/shunirr/qntgen

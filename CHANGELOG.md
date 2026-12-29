@@ -11,7 +11,9 @@ independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
 Published to npm as
 [`@shunirr/qntgen@0.2.1`](https://www.npmjs.com/package/@shunirr/qntgen). The
-pub.dev packages remain at `0.1.0` and are not part of this release.
+Dart packages [`qntgen_dart@0.2.1`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.2.1`](https://pub.dev/packages/qntgen_mbt) are version-aligned
+with this release and contain no API changes from `0.1.0`.
 
 ### Added
 
