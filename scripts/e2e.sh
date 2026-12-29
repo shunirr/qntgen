@@ -29,6 +29,20 @@ if ! command -v swift >/dev/null 2>&1; then
 fi
 swift --version
 
+if command -v xcode-select >/dev/null 2>&1 && command -v xcrun >/dev/null 2>&1; then
+  XCODE_DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
+  if [ -n "$XCODE_DEV_DIR" ]; then
+    XCODE_CONTENTS="$(cd "$XCODE_DEV_DIR/.." 2>/dev/null && pwd || true)"
+    XCODE_PLUGIN_API="$XCODE_CONTENTS/SharedFrameworks/SwiftPM.framework/Versions/A/SharedSupport/PluginAPI"
+    if [ -d "$XCODE_PLUGIN_API/XcodeProjectPlugin.swiftmodule" ]; then
+      echo "==> Swift plugin Xcode API typecheck"
+      xcrun swiftc -typecheck -parse-as-library -module-name QntgenBuildPlugin \
+        -package-description-version 6.0 -I "$XCODE_PLUGIN_API" \
+        "$REPO_ROOT/packages/qntgen_swift_plugin/Plugins/QntgenBuildPlugin/plugin.swift"
+    fi
+  fi
+fi
+
 echo "==> 0. Supply-chain lockfiles, hashes, and toolchain pins"
 node "$REPO_ROOT/scripts/verify_supply_chain.mjs"
 
@@ -383,6 +397,38 @@ let package = Package(
 )
 SWIFT_PACKAGE
 
+cat > "$SWIFT_ROOT/Tests/SwiftUnicodeStringsTests/GeneratedTypesUsageTests.swift" <<'SWIFT_USAGE_TEST'
+import XCTest
+import SwiftUnicodeStrings
+
+final class GeneratedTypesUsageTests: XCTestCase {
+  private func requireSendable<T: Sendable>(_: T) {}
+
+  func testGeneratedTypesAreHashableAndSendable() {
+    let machine = SwiftUnicodeStringsModel.SwiftUnicodeStringsMachine()
+    let initial = machine.initial()
+    let event = SwiftUnicodeStringsModel.SwiftUnicodeStringsEvent.inspect
+    let transition = machine.reduce(initial, event)
+    requireSendable(machine)
+    requireSendable(initial)
+    requireSendable(event)
+    requireSendable(transition)
+    XCTAssertEqual(Set([initial]).count, 1)
+    XCTAssertEqual(Set([transition]).count, 1)
+
+    let record = SwiftUnicodeStringsModel.Label(text: "é")
+    let canonicalEquivalent = SwiftUnicodeStringsModel.Label(text: "e\u{0301}")
+    XCTAssertNotEqual(record, canonicalEquivalent)
+    var records: Set<SwiftUnicodeStringsModel.Label> = [record, canonicalEquivalent]
+    XCTAssertEqual(records.count, 2)
+    records.insert(SwiftUnicodeStringsModel.Label(text: "é"))
+    XCTAssertEqual(records.count, 2)
+    let variants: Set<SwiftUnicodeStringsModel.Caption> = [.plain("é"), .plain("e\u{0301}")]
+    XCTAssertEqual(variants.count, 2)
+  }
+}
+SWIFT_USAGE_TEST
+
 QUINT_MBT_TRACE_DIR_COUNTER="$TMP_DIR/traces-counter" \
 QUINT_MBT_TRACE_DIR_TURNSTILE="$TMP_DIR/traces-turnstile" \
 QUINT_MBT_TRACE_DIR_SWAP="$TMP_DIR/traces-swap" \
@@ -392,6 +438,22 @@ QUINT_MBT_TRACE_DIR_LEDGER="$TMP_DIR/traces-ledger" \
 QUINT_MBT_TRACE_DIR_SWIFT_ARITHMETIC="$SWIFT_ARITHMETIC_TRACES" \
 QUINT_MBT_TRACE_DIR_SWIFT_UNICODE_STRINGS="$SWIFT_UNICODE_TRACES" \
   swift test --package-path "$SWIFT_ROOT" --quiet
+
+COUNTER_PARTIAL_TRACES="$TMP_DIR/traces-counter-partial"
+mkdir -p "$COUNTER_PARTIAL_TRACES"
+pnpm exec quint run "$REPO_ROOT/examples/counter/specs/counter.qnt" --main counter --mbt \
+  --seed=0x42 --max-steps=1 --n-traces=1 --max-samples=100 \
+  --out-itf="$COUNTER_PARTIAL_TRACES/{seq}.itf.json"
+if QUINT_MBT_TRACE_DIR_COUNTER="$COUNTER_PARTIAL_TRACES" \
+  swift test --package-path "$SWIFT_ROOT" --filter CounterMBTTests \
+  >"$TMP_DIR/swift-partial-require.log" 2>&1; then
+  echo "Swift MBT conformance unexpectedly passed without all actions covered" >&2
+  exit 1
+fi
+grep -q "Quint traces did not cover all actions" "$TMP_DIR/swift-partial-require.log"
+QUINT_MBT_ALLOW_UNCOVERED=true \
+QUINT_MBT_TRACE_DIR_COUNTER="$COUNTER_PARTIAL_TRACES" \
+  swift test --package-path "$SWIFT_ROOT" --filter CounterMBTTests --quiet
 
 if [ -f "$REPO_ROOT/tests/conformance/pubspec.yaml" ]; then
   echo "==> 6. Conformance tests"

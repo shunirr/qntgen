@@ -13,6 +13,7 @@ interface CliOptions {
   out?: string;
   testOut?: string;
   swiftModule?: string;
+  allowUncovered?: boolean;
   target?: string;
   input?: string;
 }
@@ -26,7 +27,7 @@ function usage(): string {
   return [
     "Usage:",
     "  qntgen compile <input.qnt> [--main <module>] [--init <init>] [--step <step>] --out <out.ir.json>",
-    "  qntgen generate <input.qnt> --target swift [--main <module>] [--init <init>] [--step <step>] --out <source-directory> [--test-out <test-directory> --swift-module <module>]",
+    "  qntgen generate <input.qnt> --target swift [--main <module>] [--init <init>] [--step <step>] --out <source-directory> [--test-out <test-directory> --swift-module <module>] [--allow-uncovered]",
     "  qntgen check <input.qnt> [--main <module>] [--init <init>] [--step <step>]",
     "  qntgen --version",
   ].join("\n");
@@ -62,6 +63,13 @@ function parseArgs(argv: string[]): ParsedCommand {
       const flag = equalsIndex >= 0 ? arg.slice(0, equalsIndex) : arg;
       let value: string | undefined =
         equalsIndex >= 0 ? arg.slice(equalsIndex + 1) : undefined;
+      if (flag === "--allow-uncovered") {
+        if (equalsIndex >= 0) {
+          cliError("--allow-uncovered does not take a value.");
+        }
+        options.allowUncovered = true;
+        continue;
+      }
       if (
         flag !== "--main" &&
         flag !== "--init" &&
@@ -113,14 +121,17 @@ function parseArgs(argv: string[]): ParsedCommand {
   if (first === "generate" && options.target !== "swift") {
     cliError('generate currently requires --target swift.');
   }
-  if (first !== "generate" && (options.target !== undefined || options.testOut !== undefined || options.swiftModule !== undefined)) {
-    cliError("--target, --test-out, and --swift-module can only be used with generate.");
+  if (first !== "generate" && (options.target !== undefined || options.testOut !== undefined || options.swiftModule !== undefined || options.allowUncovered === true)) {
+    cliError("--target, --test-out, --swift-module, and --allow-uncovered can only be used with generate.");
   }
   if (first === "generate" && options.testOut !== undefined && options.swiftModule === undefined) {
     cliError("Swift MBT test generation with --test-out requires --swift-module <module>.");
   }
   if (first === "generate" && options.testOut === undefined && options.swiftModule !== undefined) {
     cliError("--swift-module requires --test-out <test-directory>.");
+  }
+  if (first === "generate" && options.testOut === undefined && options.allowUncovered === true) {
+    cliError("--allow-uncovered requires --test-out <test-directory>.");
   }
   return { command: first, options };
 }
@@ -174,7 +185,10 @@ function main(): number {
     }
     if (parsed.command === "generate") {
       const ir = compileQuintFile(input, options);
-      const generated = generateSwiftFiles(ir, { swiftModule: parsed.options.swiftModule });
+      const generated = generateSwiftFiles(ir, {
+        swiftModule: parsed.options.swiftModule,
+        allowUncovered: parsed.options.allowUncovered,
+      });
       writeAtomic(path.join(parsed.options.out!, generated.sourceFileName), generated.source);
       if (parsed.options.testOut !== undefined) {
         writeAtomic(path.join(parsed.options.testOut, generated.testFileName), generated.test);

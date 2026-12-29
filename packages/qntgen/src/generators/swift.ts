@@ -12,6 +12,7 @@ import { validateIr } from "../validation/index.js";
 
 export interface SwiftGenerationOptions {
   swiftModule?: string;
+  allowUncovered?: boolean;
 }
 
 export interface SwiftFilesOutput {
@@ -276,7 +277,7 @@ export function generateSwiftFiles(
     sourceFileName: `${names.moduleSnake}.swift`,
     source: new SwiftEmitter(validated, names).emit(),
     testFileName: `${names.moduleSnake}_mbt_tests.swift`,
-    test: emitMbtTests(validated, names, swiftModule),
+    test: emitMbtTests(validated, names, swiftModule, options.allowUncovered ?? false),
   };
 }
 
@@ -288,7 +289,7 @@ class SwiftEmitter {
 
   emit(): string {
     const out: string[] = [];
-    out.push("public struct QuintUnit: Equatable {", "  public init() {}", "}", "");
+    out.push("public struct QuintUnit: Hashable, Sendable {", "  public init() {}", "}", "");
     for (const type of this.ir.types) {
       out.push(this.emitType(type), "");
     }
@@ -358,7 +359,7 @@ class SwiftEmitter {
   private emitType(type: IrNamedType): string {
     const name = this.names.types.get(type.id)!;
     if (type.kind === "record") {
-      const lines = [`public struct ${name}: Equatable {`];
+      const lines = [`public struct ${name}: Hashable, Sendable {`];
       for (const field of type.fields) {
         lines.push(`  public let ${this.recordField(type.id, field.name)}: ${this.names.type(field.type)}`);
       }
@@ -378,7 +379,11 @@ class SwiftEmitter {
           `rhs.${this.recordField(type.id, field.name)}`,
         ),
       );
-      lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "}");
+      lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
+      for (const field of type.fields) {
+        lines.push(`    ${this.hashStatement(field.type, this.recordField(type.id, field.name))}`);
+      }
+      lines.push("  }", "}");
       return lines.join("\n");
     }
     const cases = type.cases.map((variantCase) => {
@@ -388,7 +393,7 @@ class SwiftEmitter {
         : `  case ${caseName}(${this.names.type(variantCase.payload)})`;
     });
     const lines = [
-      `public enum ${name}: Equatable {`,
+      `public enum ${name}: Hashable, Sendable {`,
       ...cases,
       "",
       `  public static func == (lhs: ${name}, rhs: ${name}) -> Bool {`,
@@ -407,8 +412,28 @@ class SwiftEmitter {
         );
       }
     });
-    lines.push("    default: return false", "    }", "  }", "}");
+    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Hasher) {", "    switch self {");
+    type.cases.forEach((variantCase, index) => {
+      const caseName = this.variantCase(type.id, variantCase.tag);
+      if (variantCase.payload.kind === "unit") {
+        lines.push(`    case .${caseName}:`, `      hasher.combine(${index})`);
+      } else {
+        const binding = `_qntgenHash${index}`;
+        lines.push(
+          `    case .${caseName}(let ${binding}):`,
+          `      hasher.combine(${index})`,
+          `      ${this.hashStatement(variantCase.payload, binding)}`,
+        );
+      }
+    });
+    lines.push("    }", "  }", "}");
     return lines.join("\n");
+  }
+
+  private hashStatement(type: IrType, expression: string): string {
+    return type.kind === "str"
+      ? `hasher.combine(Array(${expression}.utf8))`
+      : `hasher.combine(${expression})`;
   }
 
   private emitDefinition(definition: IrDefinition): string {
@@ -427,7 +452,7 @@ class SwiftEmitter {
   }
 
   private emitState(): string {
-    const lines = [`public struct ${this.names.state}: Equatable {`];
+    const lines = [`public struct ${this.names.state}: Hashable, Sendable {`];
     for (const field of this.ir.state) {
       lines.push(`  public let ${this.stateField(field.id)}: ${this.names.type(field.type)}`);
     }
@@ -447,12 +472,16 @@ class SwiftEmitter {
         `rhs.${this.stateField(field.id)}`,
       ),
     );
-    lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "}");
+    lines.push(`    return ${comparisons.length === 0 ? "true" : comparisons.join(" && ")}`, "  }", "", "  public func hash(into hasher: inout Hasher) {");
+    for (const field of this.ir.state) {
+      lines.push(`    ${this.hashStatement(field.type, this.stateField(field.id))}`);
+    }
+    lines.push("  }", "}");
     return lines.join("\n");
   }
 
   private emitEvent(): string {
-    const lines = [`public enum ${this.names.event}: Equatable {`];
+    const lines = [`public enum ${this.names.event}: Hashable, Sendable {`];
     for (const action of this.ir.actions) {
       const caseName = this.actionName(action.id);
       if (action.parameters.length === 0) {
@@ -478,13 +507,29 @@ class SwiftEmitter {
         `      return ${action.parameters.map((parameter, index) => this.valueEquality(parameter.type, leftBindings[index]!, rightBindings[index]!)).join(" && ")}`,
       );
     }
-    lines.push("    default: return false", "    }", "  }", "}");
+    lines.push("    default: return false", "    }", "  }", "", "  public func hash(into hasher: inout Hasher) {", "    switch self {");
+    this.ir.actions.forEach((action, index) => {
+      const caseName = this.actionName(action.id);
+      if (action.parameters.length === 0) {
+        lines.push(`    case .${caseName}:`, `      hasher.combine(${index})`);
+        return;
+      }
+      const bindings = action.parameters.map((_, parameterIndex) => `_qntgenHash${parameterIndex}`);
+      lines.push(
+        `    case .${caseName}(${bindings.map((name) => `let ${name}`).join(", ")}):`,
+        `      hasher.combine(${index})`,
+        ...action.parameters.map((parameter, parameterIndex) =>
+          `      ${this.hashStatement(parameter.type, bindings[parameterIndex]!)}`,
+        ),
+      );
+    });
+    lines.push("    }", "  }", "}");
     return lines.join("\n");
   }
 
   private emitTransition(): string {
     return [
-      `public enum ${this.names.transition}: Equatable {`,
+      `public enum ${this.names.transition}: Hashable, Sendable {`,
       `  case applied(${this.names.qualified(this.names.state)})`,
       "  case rejected",
       "}",
@@ -493,7 +538,7 @@ class SwiftEmitter {
 
   private emitMachine(): string {
     const lines = [
-      `public struct ${this.names.machine} {`,
+      `public struct ${this.names.machine}: Hashable, Sendable {`,
       "  public init() {}",
       `  public func initial() -> ${this.names.qualified(this.names.state)} {`,
       `    return ${this.stateValue(this.ir.initial)}`,
@@ -732,8 +777,13 @@ interface ExpressionContext {
   counter?: { value: number };
 }
 
-function emitMbtTests(ir: IrDocument, names: SwiftNames, swiftModule: string): string {
-  return new SwiftMbtEmitter(ir, names, swiftModule).emit();
+function emitMbtTests(
+  ir: IrDocument,
+  names: SwiftNames,
+  swiftModule: string,
+  allowUncovered: boolean,
+): string {
+  return new SwiftMbtEmitter(ir, names, swiftModule, allowUncovered).emit();
 }
 
 class SwiftMbtEmitter {
@@ -741,6 +791,7 @@ class SwiftMbtEmitter {
     private readonly ir: IrDocument,
     private readonly names: SwiftNames,
     private readonly swiftModule: string,
+    private readonly allowUncovered: boolean,
   ) {}
 
   emit(): string {
@@ -765,6 +816,7 @@ class SwiftMbtEmitter {
       '    .filter { $0.pathExtension == "json" }',
       "    .sorted { $0.lastPathComponent < $1.lastPathComponent }",
       '  guard !entries.isEmpty else { throw QntgenMbtError("No Quint trace JSON files were found in \\(directory.path)") }',
+      `  let allowUncovered = ${this.allowUncovered ? "true" : "false"} || ProcessInfo.processInfo.environment["QUINT_MBT_ALLOW_UNCOVERED"] == "true"`,
       "  var coveredActions = Set<String>()",
       "  for file in entries {",
       "    let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file))",
@@ -796,8 +848,10 @@ class SwiftMbtEmitter {
       "      coveredActions.insert(actionName)",
       "    }",
       "  }",
-      `  let expectedActions: Set<String> = [${this.ir.actions.map((action) => swiftString(action.trace.actionName)).join(", ")}]`,
-      '  guard expectedActions.isSubset(of: coveredActions) else { throw QntgenMbtError("Quint traces did not cover all actions: \\(expectedActions.subtracting(coveredActions).sorted().joined(separator: ", "))") }',
+      "  if !allowUncovered {",
+      `    let expectedActions: Set<String> = [${this.ir.actions.map((action) => swiftString(action.trace.actionName)).join(", ")}]`,
+      '    guard expectedActions.isSubset(of: coveredActions) else { throw QntgenMbtError("Quint traces did not cover all actions: \\(expectedActions.subtracting(coveredActions).sorted().joined(separator: ", "))") }',
+      "  }",
       "}",
       "",
       "private struct QntgenMbtError: Error, CustomStringConvertible {",
