@@ -351,7 +351,7 @@ final class GeneratedModelsTest: XCTestCase {
 }
 SWIFT_APP_TEST
 QNTGEN_CLI="$REPO_ROOT/packages/qntgen/dist/cli/index.js" \
-  swift test --package-path "$SWIFT_PLUGIN_APP" --quiet
+  swift test --package-path "$SWIFT_PLUGIN_APP" --jobs 2
 
 cat > "$SWIFT_ROOT/Package.swift" <<'SWIFT_PACKAGE'
 // swift-tools-version: 6.0
