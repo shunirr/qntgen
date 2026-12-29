@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +51,7 @@ function parseRunnerArgs(args) {
 function findTestFiles(root) {
   const files = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.name.startsWith(".qntgen-test-runner-")) continue;
     const fullPath = path.join(root, entry.name);
     if (entry.isDirectory()) {
       files.push(...findTestFiles(fullPath));
@@ -68,6 +75,24 @@ function resolveTestFiles(fileArgs) {
   }
   if (unique.length === 0) throw new Error(`No Dart test files found under ${testRoot}.`);
   return unique.sort();
+}
+
+function partition(files, count) {
+  const groups = Array.from({ length: Math.min(files.length, count) }, () => []);
+  files.forEach((file, index) => groups[index % groups.length].push(file));
+  return groups;
+}
+
+function createSuiteFile(directory, suiteFiles, index) {
+  const imports = suiteFiles.map((file, suiteIndex) => {
+    let importPath = path.relative(directory, file).split(path.sep).join("/");
+    if (!importPath.startsWith(".")) importPath = `./${importPath}`;
+    return `import '${importPath}' as suite${suiteIndex};`;
+  });
+  const calls = suiteFiles.map((_, suiteIndex) => `  suite${suiteIndex}.main();`);
+  const runnerPath = path.join(directory, `suite_${index}_test.dart`);
+  writeFileSync(runnerPath, `${imports.join("\n")}\n\nvoid main() {\n${calls.join("\n")}\n}\n`);
+  return runnerPath;
 }
 
 function resolveDartCommand() {
@@ -94,18 +119,25 @@ function resolveDartCommand() {
 function main() {
   const { concurrency, files, dartArgs } = parseRunnerArgs(process.argv.slice(2));
   const testFiles = resolveTestFiles(files);
-  const dart = resolveDartCommand();
+  const groups = partition(testFiles, concurrency);
+  const runnerDirectory = mkdtempSync(path.join(testRoot, ".qntgen-test-runner-"));
 
-  process.stdout.write(
-    `Dart test runner: ${testFiles.length} file(s), concurrency limit ${concurrency}.\n`,
-  );
-  const result = spawnSync(
-    dart.command,
-    [...dart.prefix, "test", `--concurrency=${concurrency}`, ...testFiles, ...dartArgs],
-    { cwd: packageRoot, env: process.env, stdio: "inherit" },
-  );
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  try {
+    const runners = groups.map((group, index) => createSuiteFile(runnerDirectory, group, index));
+    const dart = resolveDartCommand();
+    process.stdout.write(
+      `Dart test runner: ${testFiles.length} file(s) in ${groups.length} suite process(es).\n`,
+    );
+    const result = spawnSync(
+      dart.command,
+      [...dart.prefix, "test", `--concurrency=${groups.length}`, ...runners, ...dartArgs],
+      { cwd: packageRoot, env: process.env, stdio: "inherit" },
+    );
+    if (result.error) throw result.error;
+    process.exitCode = result.status ?? 1;
+  } finally {
+    rmSync(runnerDirectory, { recursive: true, force: true });
+  }
 }
 
 try {
