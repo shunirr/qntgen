@@ -9,7 +9,10 @@ independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
 ## [0.1.0] - 2026-12-29
 
-Initial release.
+Initial release. Published to npm as
+[`@shunirr/qntgen@0.1.0`](https://www.npmjs.com/package/@shunirr/qntgen) and
+to pub.dev as [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt@0.1.0`](https://pub.dev/packages/qntgen_mbt).
 
 ### Added
 

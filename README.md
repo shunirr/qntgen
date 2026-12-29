@@ -21,10 +21,10 @@ Protocol Buffers gave you one source of truth for data structures; qntgen gives 
 
 | Package | Language / distribution | Location | Responsibility |
 | --- | --- | --- | --- |
-| `@shunirr/qntgen` | TypeScript / npm | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
+| [`@shunirr/qntgen`](https://www.npmjs.com/package/@shunirr/qntgen) | TypeScript / npm | [`packages/qntgen`](packages/qntgen) | CLI + programmatic API: invokes the official Quint CLI, validates the supported subset, lowers Quint to Portable Model IR |
 | Portable Model IR | JSON Schema + specification | [`ir/`](ir) | Language-neutral public contract: `schema.json`, executable semantics (`SEMANTICS.md`), versioning & provenance (`VERSIONING.md`), example IR documents |
-| `qntgen_dart` | Dart / pub.dev | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
-| `qntgen_mbt` | Dart / pub.dev | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
+| [`qntgen_dart`](https://pub.dev/packages/qntgen_dart) | Dart / pub.dev | [`packages/qntgen_dart`](packages/qntgen_dart) | Deterministic generator: Portable Model IR → production Dart + MBT test harness |
+| [`qntgen_mbt`](https://pub.dev/packages/qntgen_mbt) | Dart / pub.dev | [`packages/qntgen_mbt`](packages/qntgen_mbt) | Generic Dart MBT replay runtime: strict ITF decoding, trace replay, conformance reporting. Zero dependency on code generation, Node.js, Quint, or Flutter — usable with hand-written state machines too |
 
 Supporting directories: [`examples/`](examples) (self-contained Quint + Dart conformance examples such as [`examples/counter`](examples/counter)), [`tests/`](tests) (fixtures, conformance tests, mutation negative controls), [`scripts/`](scripts) (developer scripts including the end-to-end conformance run), and [`docs/`](docs).
 
@@ -40,6 +40,19 @@ Supporting directories: [`examples/`](examples) (self-contained Quint + Dart con
 Use exactly these versions; the toolchain is pinned so that regeneration is reproducible byte for byte.
 
 ## Quickstart
+
+Published packages (v0.1.0):
+
+```sh
+# Frontend CLI + library (executable name is `qntgen`)
+npm install -g @shunirr/qntgen
+
+# Dart generator and MBT runtime (add to an existing Dart package)
+dart pub add --dev qntgen_dart
+dart pub add --dev qntgen_mbt
+```
+
+In this repository:
 
 ```sh
 # 0) Prerequisites: Node 24.16.0, pnpm 9.15.1, Dart 3.11.5 (via fvm), then:
@@ -80,10 +93,10 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 ```
 
 > Steps 3–5 assume the harness output lives inside a Dart package whose
-> `pubspec.yaml` depends on `test` and `qntgen_mbt` (a path dependency while
-> the packages are unpublished). [`examples/counter`](examples/counter),
-> `bash scripts/e2e.sh`, and [`docs/usage.md`](docs/usage.md) show the exact,
-> working wiring.
+> `pubspec.yaml` depends on `test` and `qntgen_mbt` (`qntgen_mbt: ^0.1.0` from
+> pub.dev, or a path dependency during local development).
+> [`examples/counter`](examples/counter), `bash scripts/e2e.sh`, and
+> [`docs/usage.md`](docs/usage.md) show the exact, working wiring.
 
 ## Verification commands
 
@@ -172,9 +185,12 @@ updates, action-local bindings, action composition, and transparent type
 aliases. Collections (`List`, `Set`, `Map`), non-unit tuples, recursion, and
 module imports remain **not supported** — see
 [`docs/supported-subset.md`](docs/supported-subset.md) and
-[`docs/quint-coverage.md`](docs/quint-coverage.md). npm and pub.dev packages
-are prepared but **not published**; publication requires explicit developer
-approval ([`docs/release.md`](docs/release.md)).
+[`docs/quint-coverage.md`](docs/quint-coverage.md).
+
+Published v0.1.0 packages: [`@shunirr/qntgen`](https://www.npmjs.com/package/@shunirr/qntgen) (npm),
+[`qntgen_dart`](https://pub.dev/packages/qntgen_dart) and
+[`qntgen_mbt`](https://pub.dev/packages/qntgen_mbt) (pub.dev). Release details
+are in [`docs/release.md`](docs/release.md).
 
 ## License
 

@@ -33,6 +33,12 @@ validated separately from state fields: Quint `0.35.1` duplicates
 `mbt::actionTaken` / `mbt::nondetPicks` in `vars`, which the decoder
 deduplicates, and unknown `mbt::*` keys are rejected instead of skipped.
 
+## Installation
+
+```sh
+dart pub add --dev qntgen_mbt
+```
+
 ## Usage
 
 Implement a `ReplayDriver` for your state machine:

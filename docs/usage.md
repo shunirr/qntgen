@@ -21,10 +21,20 @@ pnpm install --frozen-lockfile
 pnpm --filter @shunirr/qntgen build   # produces packages/qntgen/dist/
 ```
 
-The npm and pub.dev packages are not published yet, so this guide invokes the
-workspace sources directly (`node packages/qntgen/dist/cli/index.js`
-and `fvm dart run qntgen_dart:generate`). After publication the same
-commands work with the installed `qntgen` binary.
+Published v0.1.0 packages are available on npm and pub.dev:
+
+```sh
+npm install -g @shunirr/qntgen
+# then use the installed `qntgen` executable, or `npx @shunirr/qntgen`
+
+dart pub add --dev qntgen_dart
+dart pub add --dev qntgen_mbt
+```
+
+The repository-local workflow below invokes workspace sources directly
+(`node packages/qntgen/dist/cli/index.js` and
+`fvm dart run qntgen_dart:generate`); the same commands work with the
+installed `qntgen` binary and the pub.dev packages.
 
 ## Step 0 — Sanity-check the spec with Quint itself
 
@@ -162,10 +172,10 @@ QUINT_MBT_TRACE_DIR=build/traces fvm dart test build/generated_test
 
 For `fvm dart test` to resolve imports, the harness directory must sit inside
 a Dart package whose `pubspec.yaml` depends on `test` and on `qntgen_mbt`
-(a path dependency while the package is unpublished) and that can import the
-generated production code — pass `--package-name` in step 3 when `--out` is
-inside that package's `lib/`. `examples/counter` and `scripts/e2e.sh` show a
-complete, working wiring.
+(`qntgen_mbt: ^0.1.0` from pub.dev, or a path dependency during local
+development) and that can import the generated production code — pass
+`--package-name` in step 3 when `--out` is inside that package's `lib/`.
+`examples/counter` and `scripts/e2e.sh` show a complete, working wiring.
 
 What the replay enforces per trace: independent re-initialization and
 comparison against `states[0]`; every recorded step is decoded by declared

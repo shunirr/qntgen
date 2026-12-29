@@ -25,6 +25,7 @@ words deterministically, and emits formatted Dart code:
 ## Usage
 
 ```sh
+dart pub add --dev qntgen_dart
 dart run qntgen_dart:generate \
   --ir build/counter.ir.json \
   --out lib/generated \
