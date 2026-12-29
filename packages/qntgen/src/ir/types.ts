@@ -1,5 +1,5 @@
 export const IR_VERSION = "0.2" as const;
-export const GENERATOR_VERSION = "0.2.1" as const;
+export const GENERATOR_VERSION = "0.2.2" as const;
 
 export type IrType =
   | { kind: "int" }

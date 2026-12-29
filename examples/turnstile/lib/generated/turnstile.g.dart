@@ -2,8 +2,8 @@
 // mainFile: examples/turnstile/specs/turnstile.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.1
-// fingerprint: 44d769bcad915dee840eded5617a3a7916cceb2b04e022679f0601f9c35eebce
+// generatorVersion: 0.2.2
+// fingerprint: d63531d3b185c4712e6a0dec86f4046ec7aa2c3eb4de33fcf26123de11e4e116
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class TurnstileState {

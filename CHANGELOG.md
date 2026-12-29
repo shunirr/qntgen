@@ -7,7 +7,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/) for
 the npm and pub.dev packages. The Portable Model IR contract is versioned
 independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
-## [Unreleased]
+## [0.2.2] - 2026-12-30
+
+Prepared for the release of `@shunirr/qntgen@0.2.2`, `qntgen_dart@0.2.2`, and
+`qntgen_mbt@0.2.2`. The Dart packages are version-aligned with no API changes
+from `0.2.1`.
 
 ### Fixed
 
@@ -174,7 +178,7 @@ to pub.dev as [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
   compiler; disabled-guard behavior must be covered by dedicated negative
   fixtures. See [`docs/usage.md`](docs/usage.md#known-mbt-limitations).
 
-[Unreleased]: https://github.com/shunirr/qntgen/compare/v0.2.1...HEAD
 [0.1.0]: https://github.com/shunirr/qntgen/releases/tag/v0.1.0
 [0.2.0]: https://github.com/shunirr/qntgen/releases/tag/v0.2.0
 [0.2.1]: https://github.com/shunirr/qntgen/releases/tag/v0.2.1
+[0.2.2]: https://github.com/shunirr/qntgen/releases/tag/v0.2.2

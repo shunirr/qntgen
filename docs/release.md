@@ -31,6 +31,12 @@ The v0.2.1 release includes the npm Swift plugin and generated-code fixes and
 a pub.dev version-alignment release for `qntgen_dart` and `qntgen_mbt` at
 `0.2.1`. The Dart packages have no API or behavior changes from `0.1.0`.
 
+The current preparation is the **v0.2.2 release** for
+`@shunirr/qntgen@0.2.2`, `qntgen_dart@0.2.2`, and `qntgen_mbt@0.2.2`. It
+includes the SwiftPM plugin entry-point fix for older Xcode build systems and
+version-aligns the Dart packages with no API changes from `0.2.1`. The release
+is not published yet; the registries still serve `0.2.1`.
+
 ## Repository workflow
 
 `main` is protected. All release preparation and follow-up documentation
@@ -120,11 +126,11 @@ Verified for v0.1.0 and required for subsequent releases:
 
    | Location | Value |
    | --- | --- |
-   | `packages/qntgen/package.json` | `@shunirr/qntgen`, `0.2.1` |
-   | root `package.json` | `0.2.1` workspace version |
-   | `GENERATOR_VERSION` in `packages/qntgen/src/ir/types.ts` | `0.2.1` |
-   | `packages/qntgen_dart/pubspec.yaml` | `0.2.1` |
-   | `packages/qntgen_mbt/pubspec.yaml` | `0.2.1` |
+   | `packages/qntgen/package.json` | `@shunirr/qntgen`, `0.2.2` |
+   | root `package.json` | `0.2.2` workspace version |
+   | `GENERATOR_VERSION` in `packages/qntgen/src/ir/types.ts` | `0.2.2` |
+   | `packages/qntgen_dart/pubspec.yaml` | `0.2.2` |
+   | `packages/qntgen_mbt/pubspec.yaml` | `0.2.2` |
 
    The Portable Model IR `irVersion` (`0.2`) is intentionally independent of
    package versions — see [`../ir/VERSIONING.md`](../ir/VERSIONING.md).
@@ -143,13 +149,12 @@ Verified for v0.1.0 and required for subsequent releases:
    All must pass; CI (`.github/workflows/ci.yml` and
    `.github/workflows/security.yml`) runs the same set on the release PR.
 
-3. **Finalize the changelogs.** For this pub.dev version-alignment release,
-   `packages/qntgen_dart/CHANGELOG.md` and `packages/qntgen_mbt/CHANGELOG.md`
-   have the `0.2.1` entry, and the root `CHANGELOG.md` records the alignment.
-   Leave the npm package and generator versions unchanged. Each entry must
-   describe only implemented features. Keep registry status clear in
-   `README.md`, package READMEs, and `docs/usage.md`; update
-   `docs/quint-coverage.md` only if coverage changed.
+3. **Finalize the changelogs.** For this release, the root `CHANGELOG.md` and
+   each package changelog (`packages/qntgen/CHANGELOG.md`,
+   `packages/qntgen_dart/CHANGELOG.md`, `packages/qntgen_mbt/CHANGELOG.md`)
+   have the `0.2.2` entry. Each entry must describe only implemented features.
+   Keep registry status clear in `README.md`, package READMEs, and
+   `docs/usage.md`; update `docs/quint-coverage.md` only if coverage changed.
 
 4. **Packaging validation (dry-run only).** Commit the release changes first so
    the dry-runs see a clean working tree:
@@ -177,32 +182,28 @@ Verified for v0.1.0 and required for subsequent releases:
 6. **Stop for approval, then publish.** After the release PR is merged and the
    maintainer explicitly approves the version/changelog/dry-run artifacts,
    publish from the merged `main` commit (or a clean worktree at that commit).
-   For this pub.dev v0.2.1 version-alignment release, publish only
-   `qntgen_mbt` and `qntgen_dart`:
+   For this v0.2.2 release, publish all three packages from the merged `main`
+   commit:
 
    ```sh
+   pnpm --filter @shunirr/qntgen build
+   (cd packages/qntgen && npm publish --access public)
    (cd packages/qntgen_mbt && fvm dart pub publish)
    (cd packages/qntgen_dart && fvm dart pub publish)
    ```
 
-   Use `fvm dart pub publish --dry-run` before approval and
-   `fvm dart pub publish` after approval; authenticate with
-   `fvm dart pub login` if needed. Verify pub.dev publish success from the API
+   npm may require an OTP / browser confirmation and can take several minutes
+   to make a new version downloadable. Use `fvm dart pub publish --dry-run`
+   before approval and `fvm dart pub publish` after approval; authenticate
+   with `fvm dart pub login` if needed. Verify both registry publish results
    before proceeding.
-
-   For a separately approved npm release, build and publish
-   `@shunirr/qntgen` (`pnpm --filter @shunirr/qntgen build`, then
-   `(cd packages/qntgen && npm publish --access public)`). npm may require an
-   OTP / browser confirmation and can take several minutes to make a new
-   version downloadable. Do not republish the unchanged npm package as part of
-   this pub.dev alignment.
 
 7. **Verify and finalize.** Confirm registry availability and installability,
    for example:
 
    ```sh
-   npm view @shunirr/qntgen@0.2.1 version
-   npx -y @shunirr/qntgen@0.2.1 --version
+   npm view @shunirr/qntgen@0.2.2 version
+   npx -y @shunirr/qntgen@0.2.2 --version
    curl -fsS https://pub.dev/api/packages/qntgen_mbt
    curl -fsS https://pub.dev/api/packages/qntgen_dart
    ```

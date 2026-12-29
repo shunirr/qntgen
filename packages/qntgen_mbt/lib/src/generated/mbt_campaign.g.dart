@@ -2,8 +2,8 @@
 // mainFile: specs/mbt_campaign.qnt
 // quintVersion: 0.35.1
 // irVersion: 0.2
-// generatorVersion: 0.2.1
-// fingerprint: 4a17929c6e0b2796490e9dbd7d6083fba525610ead0c18afc5bf7814115ddbbb
+// generatorVersion: 0.2.2
+// fingerprint: 93c3fa8430038f27313f4d72db842dd2d681edb28d3b166f582a9d81b61d2526
 // ignore_for_file: dead_code, no_leading_underscores_for_local_identifiers
 
 final class QuintUnit {
