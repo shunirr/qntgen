@@ -7,6 +7,14 @@ and this project aims to follow [Semantic Versioning](https://semver.org/) for
 the npm and pub.dev packages. The Portable Model IR contract is versioned
 independently of the packages — see [`ir/VERSIONING.md`](ir/VERSIONING.md).
 
+## [Unreleased]
+
+### Fixed
+
+- Moved the `QntgenPluginRunner` `@main` entry point out of `main.swift` so
+  Xcode build systems that omit `-parse-as-library` (including Xcode 26.6)
+  compile the SwiftPM plugin successfully.
+
 ## [0.2.1] - 2026-12-29
 
 Published to npm as
@@ -166,6 +174,7 @@ to pub.dev as [`qntgen_dart@0.1.0`](https://pub.dev/packages/qntgen_dart) and
   compiler; disabled-guard behavior must be covered by dedicated negative
   fixtures. See [`docs/usage.md`](docs/usage.md#known-mbt-limitations).
 
+[Unreleased]: https://github.com/shunirr/qntgen/compare/v0.2.1...HEAD
 [0.1.0]: https://github.com/shunirr/qntgen/releases/tag/v0.1.0
 [0.2.0]: https://github.com/shunirr/qntgen/releases/tag/v0.2.0
 [0.2.1]: https://github.com/shunirr/qntgen/releases/tag/v0.2.1

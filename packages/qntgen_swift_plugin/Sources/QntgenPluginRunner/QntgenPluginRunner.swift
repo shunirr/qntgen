@@ -1,5 +1,7 @@
 import Foundation
 
+// Keep this entry point out of main.swift so @main compiles on older Xcode
+// build systems that do not pass -parse-as-library to executable targets.
 @main
 enum QntgenPluginRunner {
   static func main() {
