@@ -13,6 +13,8 @@
     "test:frontend": "pnpm --filter @shunirr/qntgen test",
     "lint:frontend": "pnpm --filter @shunirr/qntgen typecheck",
     "verify:supply-chain": "node scripts/verify_supply_chain.mjs",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "verify:local": "pnpm install --frozen-lockfile --ignore-scripts && bash scripts/e2e.sh",
     "e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {

@@ -151,8 +151,8 @@ Verified for v0.1.0 and required for subsequent releases:
    bash scripts/e2e.sh
    ```
 
-   All must pass; CI (`.github/workflows/ci.yml` and
-   `.github/workflows/security.yml`) runs the same set on the release PR.
+   All must pass locally. Release PRs run only the fast build and security
+   checks. See [local verification](verification.md).
 
 3. **Finalize the changelogs.** For this release, the root `CHANGELOG.md` and
    each package changelog (`packages/qntgen/CHANGELOG.md`,

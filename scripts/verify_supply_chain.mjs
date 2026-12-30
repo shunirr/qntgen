@@ -207,8 +207,11 @@ function verifyWorkflowPermissions(relPath, lines) {
       const scope = scopeMatch[1];
       const level = unquoteYamlScalar(scopeMatch[2]);
       jobPermissions.scopes.set(scope, level);
-      if (scope !== "contents" || level !== "read") {
-        fail(`${relPath}:${i + 1}: job '${currentJob}' permission '${scope}: ${level}' is disallowed; only 'contents: read' is permitted.`);
+      const allowedScope = relPath === ".github/workflows/full-regression.yml" && currentJob === "changes"
+        ? "actions"
+        : "contents";
+      if (scope !== allowedScope || level !== "read") {
+        fail(`${relPath}:${i + 1}: job '${currentJob}' permission '${scope}: ${level}' is disallowed; only '${allowedScope}: read' is permitted.`);
       }
     }
   }
@@ -617,7 +620,7 @@ function verifyApalacheToolchain() {
     fail("Apalache archive must have a lowercase 64-character SHA-256 pin.");
   }
 
-  const workflowPath = path.join(repoRoot, ".github", "workflows", "ci.yml");
+  const workflowPath = path.join(repoRoot, ".github", "workflows", "full-regression.yml");
   const workflow = readFileSync(workflowPath, "utf8");
   if (
     !workflow.includes("actions/setup-java@v6.3.0") ||

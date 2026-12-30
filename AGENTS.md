@@ -9,6 +9,10 @@ Instructions for contributors and coding agents working in this repository.
 - For every task, create a dedicated worktree and branch from the latest
   `origin/main` (for example an Orca-managed worktree or `git worktree add`).
   Keep each task isolated in its own worktree.
+- Enable the versioned pre-push hook with `pnpm run hooks:install` once per
+  clone (check existing hooks first). Before pushing or opening a PR, ensure
+  `pnpm run verify:local` passed for the same clean HEAD. A successful hook
+  counts. Report exceptions and rerun after changes. See [verification](docs/verification.md).
 - Do the implementation and verification inside the worktree, then commit and
   push the task branch (never force-push shared branches or rewrite history).
 - Open a pull request with `gh pr create` (or the GitHub UI). The PR must

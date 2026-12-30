@@ -135,8 +135,9 @@ bash scripts/e2e.sh
 
 The E2E suite runs Apalache bounded checks on the internal protocol specs and
 all examples through 10 steps. This checks bounded executions and does not
-establish an unbounded proof. GitHub Actions runs the suite on every push and
-pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+establish an unbounded proof. Run `pnpm run hooks:install` once per clone to verify pushes.
+Before opening a PR, ensure `pnpm run verify:local` passed for its head.
+See [local verification](docs/verification.md) for setup and daily CI coverage.
 
 ## Documentation
 
