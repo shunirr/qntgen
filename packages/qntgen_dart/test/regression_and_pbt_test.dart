@@ -20,6 +20,25 @@ import 'package:qntgen_dart/qntgen_dart.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('CLI rejects misplaced arguments before loading IR', () async {
+    for (final arguments in [
+      ['unexpected'],
+      ['--allow-uncovered'],
+      ['--test-out='],
+      ['--package-name', 'example'],
+    ]) {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'bin/generate.dart',
+        '--ir',
+        'missing.json',
+        '--out',
+        'out',
+        ...arguments,
+      ]);
+      expect(result.exitCode, 64, reason: result.stderr.toString());
+    }
+  });
+
   group('regression: generated Dart compiles, analyzes and evaluates', () {
     test(
       'nested same-ID let and let named state/event compile and evaluate',

@@ -39,9 +39,22 @@ Future<void> main(List<String> arguments) async {
       return;
     }
 
-    final ir = const IrLoader().loadFile(irPath);
     final testPath = options['test-out'] as String?;
-    final includeMbt = testPath != null && testPath.isNotEmpty;
+    if (options.rest.isNotEmpty) {
+      throw FormatException('Unexpected arguments: ${options.rest.join(' ')}');
+    }
+    if (testPath != null && testPath.isEmpty) {
+      throw const FormatException('--test-out requires a non-empty directory.');
+    }
+    if (testPath == null &&
+        (options.wasParsed('package-name') ||
+            options.wasParsed('allow-uncovered'))) {
+      throw const FormatException(
+        '--package-name and --allow-uncovered require --test-out.',
+      );
+    }
+    final ir = const IrLoader().loadFile(irPath);
+    final includeMbt = testPath != null;
     final outputDirectory = path.normalize(path.absolute(outputPath));
     final testDirectory = includeMbt
         ? path.normalize(path.absolute(testPath))

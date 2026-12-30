@@ -660,6 +660,8 @@ final class GeneratedTypesUsageTests: XCTestCase {
 }
 SWIFT_USAGE_TEST
 
+  cat "$REPO_ROOT/tests/fixtures/swift/trace_validation.swift" >> "$SWIFT_ROOT/Tests/CounterTests/counter_mbt_tests.swift"
+  mkdir "$TMP_DIR/traces-counter/subdirectory.json"
   QUINT_MBT_TRACE_DIR_COUNTER="$TMP_DIR/traces-counter" \
   QUINT_MBT_TRACE_DIR_TURNSTILE="$TMP_DIR/traces-turnstile" \
   QUINT_MBT_TRACE_DIR_SWAP="$TMP_DIR/traces-swap" \

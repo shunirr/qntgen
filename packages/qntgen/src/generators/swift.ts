@@ -787,6 +787,39 @@ function emitMbtTests(
   return new SwiftMbtEmitter(ir, names, swiftModule, allowUncovered).emit();
 }
 
+// JSONSerialization validates the syntax but discards duplicate object members.
+function emitUniqueKeyValidator(): string[] {
+  return `// Foundation accepts repeated keys. Scan the validated UTF-8 JSON before replay.
+private func validateUniqueKeys(in data: Data) throws {
+  var objects: [Set<String>] = []
+  var cursor = data.startIndex
+  while cursor < data.endIndex {
+    let byte = data[cursor]
+    let start = cursor
+    cursor += 1
+    switch byte {
+    case 123: objects.append([])
+    case 125: objects.removeLast()
+    case 34:
+      while cursor < data.endIndex {
+        let character = data[cursor]
+        cursor += 1
+        if character == 34 { break }
+        if character == 92 { cursor += 1 }
+      }
+      let end = cursor
+      while cursor < data.endIndex, [9, 10, 13, 32].contains(data[cursor]) { cursor += 1 }
+      if cursor < data.endIndex, data[cursor] == 58 {
+        let key = try JSONDecoder().decode(String.self, from: data[start..<end])
+        guard objects[objects.count - 1].insert(key).inserted else { throw QntgenMbtError("Duplicate ITF object key") }
+      }
+    default: break
+    }
+  }
+}
+`.split("\n");
+}
+
 class SwiftMbtEmitter {
   constructor(
     private readonly ir: IrDocument,
@@ -800,6 +833,7 @@ class SwiftMbtEmitter {
       "import Foundation",
       "import BigInt",
       "import XCTest",
+      "import CoreFoundation",
       `@testable import ${this.swiftModule}`,
       "",
       `final class ${this.names.module}MBTTests: XCTestCase {`,
@@ -813,16 +847,35 @@ class SwiftMbtEmitter {
       "}",
       "",
       `private func replayOfficialTraces(in directory: URL, machine: ${this.names.qualified(this.names.machine)}) throws {`,
-      "  let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)",
-      '    .filter { $0.pathExtension == "json" }',
+      "  let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])",
+      '    .filter { url in',
+      '      guard url.pathExtension == "json" else { return false }',
+      '      let properties = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])',
+      '      return properties.isRegularFile == true && properties.isSymbolicLink != true',
+      '    }',
       "    .sorted { $0.lastPathComponent < $1.lastPathComponent }",
       '  guard !entries.isEmpty else { throw QntgenMbtError("No Quint trace JSON files were found in \\(directory.path)") }',
       `  let allowUncovered = ${this.allowUncovered ? "true" : "false"} || ProcessInfo.processInfo.environment["QUINT_MBT_ALLOW_UNCOVERED"] == "true"`,
       "  var coveredActions = Set<String>()",
       "  for file in entries {",
-      "    let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file))",
-      '    guard let trace = raw as? [String: Any], let rawStates = trace["states"] as? [[String: Any]], !rawStates.isEmpty else {',
+      "    let data = try Data(contentsOf: file)",
+      '    guard String(data: data, encoding: .utf8) != nil, !data.contains(0) else { throw QntgenMbtError("Expected UTF-8 ITF JSON") }',
+      "    let raw = try JSONSerialization.jsonObject(with: data)",
+      "    try validateUniqueKeys(in: data)",
+      "    guard let trace = raw as? [String: Any],",
+      '      Set(trace.keys) == Set(["#meta", "vars", "states"]),',
+      '      let meta = trace["#meta"] as? [String: Any], meta["format"] as? String == "ITF",',
+      '      meta["seed"] == nil || meta["seed"] is String,',
+      '      let vars = trace["vars"] as? [String],',
+      '      vars.allSatisfy({ !$0.isEmpty && !$0.hasPrefix("#") }),',
+      '      let rawStates = trace["states"] as? [[String: Any]], !rawStates.isEmpty else {',
       '      throw QntgenMbtError("Malformed ITF trace: \\(file.lastPathComponent)")',
+      "    }",
+      `    guard Set(vars).subtracting(["mbt::actionTaken", "mbt::nondetPicks"]) == Set([${this.ir.state.map((field) => swiftString(field.traceKey)).join(", ")}]) else {`,
+      '      throw QntgenMbtError("ITF vars do not match the generated model")',
+      "    }",
+      "    for (index, state) in rawStates.enumerated() {",
+      "      try validateStateMetadata(state, index: index)",
       "    }",
       '    guard rawStates[0]["mbt::actionTaken"] as? String == "init" else {',
       '      throw QntgenMbtError("The first ITF state is not marked as init in \\(file.lastPathComponent)")',
@@ -849,6 +902,7 @@ class SwiftMbtEmitter {
       "      coveredActions.insert(actionName)",
       "    }",
       "  }",
+      '  guard !coveredActions.isEmpty else { throw QntgenMbtError("Quint traces did not replay any steps") }',
       "  if !allowUncovered {",
       `    let expectedActions: Set<String> = [${this.ir.actions.map((action) => swiftString(action.trace.actionName)).join(", ")}]`,
       '    guard expectedActions.isSubset(of: coveredActions) else { throw QntgenMbtError("Quint traces did not cover all actions: \\(expectedActions.subtracting(coveredActions).sorted().joined(separator: ", "))") }',
@@ -860,6 +914,7 @@ class SwiftMbtEmitter {
       "  init(_ description: String) { self.description = description }",
       "}",
       "",
+      ...emitUniqueKeyValidator(),
       ...this.emitValueDecoders(),
       ...this.emitStateDecoder(),
       ...this.emitEventDecoder(),
@@ -870,14 +925,14 @@ class SwiftMbtEmitter {
   private emitValueDecoders(): string[] {
     const lines = [
       "private func decodeBigInt(_ raw: Any) throws -> BigInt {",
-      '  guard let object = raw as? [String: Any], let value = object["#bigint"] as? String, let integer = BigInt(value) else {',
+      '  guard let object = raw as? [String: Any], object.count == 1, let value = object["#bigint"] as? String, let integer = BigInt(value), String(integer) == value else {',
       '    throw QntgenMbtError("Expected ITF arbitrary-precision integer")',
       "  }",
       "  return integer",
       "}",
       "",
       "private func decodeBool(_ raw: Any) throws -> Bool {",
-      "  guard let value = raw as? Bool else { throw QntgenMbtError(\"Expected ITF boolean\") }",
+      "  guard let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID(), let value = raw as? Bool else { throw QntgenMbtError(\"Expected ITF boolean\") }",
       "  return value",
       "}",
       "",
@@ -887,10 +942,42 @@ class SwiftMbtEmitter {
       "}",
       "",
       `private func decodeUnit(_ raw: Any) throws -> ${this.names.qualified("QuintUnit")} {`,
-      '  guard let object = raw as? [String: Any], let tuple = object["#tup"] as? [Any], tuple.isEmpty else {',
+      '  guard let object = raw as? [String: Any], object.count == 1, let tuple = object["#tup"] as? [Any], tuple.isEmpty else {',
       '    throw QntgenMbtError("Expected ITF unit")',
       "  }",
       `  return ${this.names.qualified("QuintUnit")}()`,
+      "}",
+      "",
+      "private func validateStateMetadata(_ state: [String: Any], index: Int) throws {",
+      '  if let raw = state["#meta"] {',
+      '    guard let meta = raw as? [String: Any] else { throw QntgenMbtError("Expected state metadata object") }',
+      '    if let position = meta["index"] {',
+      '      guard let number = position as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), !["d", "f"].contains(String(cString: number.objCType)), position as? Int == index else { throw QntgenMbtError("Invalid state metadata index") }',
+      "    }",
+      "  }",
+      '  guard let picks = state["mbt::nondetPicks"] as? [String: Any] else { throw QntgenMbtError("Missing mbt::nondetPicks") }',
+      "  for (key, raw) in picks {",
+      '    guard !key.isEmpty, let option = raw as? [String: Any], option.count == 2, let value = option["value"] else { throw QntgenMbtError("Malformed nondeterministic pick") }',
+      '    switch option["tag"] as? String {',
+      '    case "Some": try validateItfValue(value)',
+      '    case "None": _ = try decodeUnit(value)',
+      '    default: throw QntgenMbtError("Invalid pick tag")',
+      "    }",
+      "  }",
+      "}",
+      "",
+      "private func validateItfValue(_ raw: Any) throws {",
+      "  if raw is String { return }",
+      "  guard let object = raw as? [String: Any] else { _ = try decodeBool(raw); return }",
+      '  if object["#bigint"] != nil { _ = try decodeBigInt(raw); return }',
+      '  if object["#tup"] != nil { _ = try decodeUnit(raw); return }',
+      '  if let tag = object["tag"] {',
+      '    guard let name = tag as? String, !name.isEmpty, object.count == 2, let value = object["value"] else { throw QntgenMbtError("Malformed ITF variant") }',
+      "    try validateItfValue(value)",
+      "    return",
+      "  }",
+      '  guard !object.isEmpty, object.keys.allSatisfy({ !$0.isEmpty && !$0.hasPrefix("#") }) else { throw QntgenMbtError("Malformed ITF record") }',
+      "  for value in object.values { try validateItfValue(value) }",
       "}",
       "",
       "private func requireSomePick(_ raw: Any?, key: String) throws -> Any {",
@@ -930,7 +1017,7 @@ class SwiftMbtEmitter {
     const typeName = this.names.types.get(type.id)!;
     const lines = [
       `private func decode${typeName}(_ raw: Any) throws -> ${this.names.qualified(typeName)} {`,
-      '  guard let object = raw as? [String: Any], let tag = object["tag"] as? String, let payload = object["value"] else {',
+      '  guard let object = raw as? [String: Any], object.count == 2, let tag = object["tag"] as? String, let payload = object["value"] else {',
       '    throw QntgenMbtError("Expected ITF variant")',
       "  }",
       "  switch tag {",
@@ -1055,7 +1142,7 @@ function className(source: string): string {
   const words = wordsOf(source);
   let result = words.map(capitalize).join("") || "QuintValue";
   if (/^[0-9]/.test(result)) result = `Quint${result}`;
-  if (swiftKeywords.has(result) || ["BigInt", "String", "QuintUnit"].includes(result)) result += "Value";
+  if (swiftKeywords.has(result) || ["BigInt", "Bool", "String", "QuintUnit"].includes(result)) result += "Value";
   return result;
 }
 
