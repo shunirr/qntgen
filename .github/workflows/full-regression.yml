@@ -1,0 +1,84 @@
+name: Full regression
+
+on:
+  schedule:
+    - cron: '37 18 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: full-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - id: compare
+        name: Compare main with the last successful regression
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/full-regression.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty')
+          if [[ "$previous" == "$GITHUB_SHA" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  regression:
+    needs: changes
+    if: needs.changes.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [frontend, dart-packages, formal-specs, examples-dart, swift, mutation]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm 9.15.1
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 9.15.1
+
+      - name: Set up Java 21 for Apalache
+        if: matrix.suite == 'formal-specs' || matrix.suite == 'examples-dart'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node.js 24.16.0
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.16.0
+          cache: pnpm
+
+      - name: Set up Dart SDK 3.11.5
+        if: matrix.suite != 'swift'
+        uses: dart-lang/setup-dart@v1.9.0
+        with:
+          sdk: 3.11.5
+
+      - name: Install Node dependencies (frozen lockfile, scripts disabled)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Run regression suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: bash scripts/e2e.sh --suite "$SUITE"

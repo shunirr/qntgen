@@ -138,10 +138,10 @@ approximated. Determinism is then made *observable* via provenance metadata
   of transformation correctness; that is what MBT conformance and the test
   suite are for.
 
-## Verification flow (CI parity)
+## Verification flow
 
-`.github/workflows/ci.yml` enforces the same contract locally reproducible
-with:
+[Local verification](verification.md) and the daily full regression share
+`scripts/e2e.sh`. To reproduce individual checks or the complete suite:
 
 ```sh
 pnpm --filter @shunirr/qntgen typecheck && pnpm --filter @shunirr/qntgen test   # frontend

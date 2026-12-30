@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${QNTGEN_SKIP_VERIFY:-} == 1 ]]; then
+  echo "Skipping qntgen verification (QNTGEN_SKIP_VERIFY=1)" >&2
+  exit 0
+fi
+
+# Deletions have no new content to verify.
+verify=false
+while read -r ref sha remote_ref remote_sha; do
+  [[ $ref == "(delete)" ]] && continue
+  if [[ "$(git rev-parse "$sha^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+    echo "Push the checked-out commit so local verification covers it." >&2
+    exit 1
+  fi
+  verify=true
+done
+if [[ $verify == true ]]; then
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "Commit local changes before verifying the push." >&2
+    exit 1
+  fi
+  # SwiftPM runs Git in separate repositories.
+  unset $(git rev-parse --local-env-vars)
+  exec pnpm run verify:local
+fi

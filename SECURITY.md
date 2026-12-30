@@ -18,7 +18,8 @@ and Dart dependencies:
   provenance and lockfile integrity with `github/gh-actions-lock --verify
   --fail-on-warning` and audits workflows statically with `zizmor`.
 - **Least-privilege tokens**: Workflows declare `permissions: {}` at top level,
-  grant minimal job-scoped permissions (`contents: read` only, no write scopes),
+  grant minimal job-scoped permissions (`contents: read` for checkouts,
+  only `actions: read` for the regression history query, no write scopes),
   forbid `pull_request_target`, and disable credential persistence
   (`persist-credentials: false`).
 - **Node.js / pnpm integrity**: `.npmrc` sets `ignore-dep-scripts=true`,
