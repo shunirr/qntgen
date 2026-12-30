@@ -19,6 +19,8 @@ import 'dart:math';
 import 'package:qntgen_dart/qntgen_dart.dart';
 import 'package:test/test.dart';
 
+import '../bin/generate.dart' as cli;
+
 void main() {
   test('CLI rejects misplaced arguments before loading IR', () async {
     for (final arguments in [
@@ -27,15 +29,16 @@ void main() {
       ['--test-out='],
       ['--package-name', 'example'],
     ]) {
-      final result = await Process.run(Platform.resolvedExecutable, [
-        'bin/generate.dart',
+      final errors = StringBuffer();
+      final status = await cli.runGenerator([
         '--ir',
         'missing.json',
         '--out',
         'out',
         ...arguments,
-      ]);
-      expect(result.exitCode, 64, reason: result.stderr.toString());
+      ], errors);
+      expect(status, 64, reason: arguments.toString());
+      expect(errors.toString(), startsWith('Invalid command line:'));
     }
   });
 
@@ -158,9 +161,11 @@ void main() {
       );
     });
 
-    test('E2E variant action parameter decodes through Quint MBT', () async {
-      await _runVariantActionParameterE2e();
-    });
+    test(
+      'E2E variant action parameter decodes through Quint MBT',
+      _runVariantActionParameterE2e,
+      timeout: const Timeout(Duration(minutes: 15)),
+    );
 
     test(
       'recursive named variant type compiles and runs with includeMbt',
