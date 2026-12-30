@@ -629,19 +629,26 @@ Future<void> _runVariantActionParameterE2e() async {
   try {
     final spec = File('${temporary.path}/variant_param.qnt')
       ..writeAsStringSync('''module variant_param {
+  type Input = { tag: int }
+  type Pair = { tag: str, value: int }
   type Choice = Idle | Amount(int)
   var choice: Choice
 
   action init = choice' = Idle
 
-  action applyChoice(c: Choice): bool = choice' = c
+  action applyChoice(c: Choice, input: Input, pair: Pair): bool = all {
+    input.tag == pair.value,
+    choice' = c,
+  }
 
   action reset = choice' = Idle
 
   action step = any {
     {
       nondet c = oneOf(Set(Idle, Amount(1), Amount(2)))
-      applyChoice(c)
+      nondet input = oneOf(Set({ tag: 1 }))
+      nondet pair = oneOf(Set({ tag: "Some", value: 1 }))
+      applyChoice(c, input, pair)
     },
     reset,
   }

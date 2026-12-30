@@ -224,6 +224,15 @@ void main() {
       );
     });
 
+    test('bound picks can contain a record with a tag field', () {
+      expect(
+        decodeItfValue({
+          'tag': {'#bigint': '1'},
+        }, pickPayload: true),
+        isA<ItfRecord>(),
+      );
+    });
+
     test('rejects records using the reserved "tag" field', () {
       // ITF reserves the "tag" key for variants, so a Quint record field
       // named "tag" cannot be represented and must be rejected.

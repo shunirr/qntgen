@@ -824,7 +824,12 @@ void main() {
             return '${names.recordField(typeId, fieldName)}: ${_decode(_object(field['type']), "fields['${_escapeDart(fieldName)}']!", names)}';
           })
           .join(', ');
+      final ambiguous =
+          fields.length == 2 &&
+          fields.any((field) => field['name'] == 'tag') &&
+          fields.any((field) => field['name'] == 'value');
       return '  $className _decode$className(qnt_mbt.ItfValue value) {\n'
+          "${ambiguous ? '    if (value case qnt_mbt.ItfVariant(:final tag, :final payload)) { value = qnt_mbt.ItfRecord({\'tag\': qnt_mbt.ItfString(tag), \'value\': payload}); }\n' : ''}"
           '    if (value case qnt_mbt.ItfRecord(:final fields)) {\n'
           '      if (${invalidFields.join(' || ')}) {\n'
           '        throw qnt_mbt.MbtProtocolException(\'Record field mismatch for ${_escapeDart(_text(declaration['name']))}.\');\n'

@@ -490,7 +490,7 @@ ItfOption _decodePick(int stateIndex, String key, Object? raw) {
   }
   final tag = raw['tag'];
   if (tag == 'Some') {
-    return ItfSome(ItfValue.fromJson(raw['value']));
+    return ItfSome(decodeItfValue(raw['value'], pickPayload: true));
   }
   if (tag == 'None') {
     final payload = ItfValue.fromJson(raw['value']);

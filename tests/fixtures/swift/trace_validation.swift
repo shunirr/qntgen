@@ -9,6 +9,7 @@ final class TraceValidationTests: XCTestCase {
   }
 
   func testInvalidValuesAndUnusedPicks() throws {
+    XCTAssertNoThrow(try validateStateMetadata(["mbt::nondetPicks": ["input": ["tag": "Some", "value": ["tag": ["#bigint": "1"]]]]], index: 1))
     XCTAssertThrowsError(try decodeBigInt(["#bigint": "+1"]))
     XCTAssertThrowsError(try decodeBigInt(["#bigint": "1", "extra": ""]))
     XCTAssertThrowsError(try decodeBool(NSNumber(value: 1)))
