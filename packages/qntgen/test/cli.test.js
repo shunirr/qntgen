@@ -337,6 +337,9 @@ test("qntgen check succeeds for valid fixture and fails for invalid input", () =
 });
 
 test("qntgen enforces CLI usage errors", () => {
+  for (const args of [["compile", "missing.qnt", "--out", "--main"], ["check", "missing.qnt", "--out", "x"]]) {
+    assert.match(runCli(args).stderr, /E_CLI_USAGE/);
+  }
   const missingOut = runCli(["compile", "tests/fixtures/phase0/counter.qnt"]);
   assert.equal(missingOut.status, 1);
   assert.match(missingOut.stderr, /E_CLI_USAGE/);

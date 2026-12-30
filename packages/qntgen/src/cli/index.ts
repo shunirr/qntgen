@@ -82,12 +82,13 @@ function parseArgs(argv: string[]): ParsedCommand {
         cliError(`Unknown option "${flag}".\n${usage()}`);
       }
       if (value === undefined) {
-        if (i + 1 >= argv.length) {
+        if (i + 1 >= argv.length || argv[i + 1]!.startsWith("--")) {
           cliError(`Option ${flag} requires a value.`);
         }
         value = argv[i + 1]!;
         i += 1;
       }
+      if (!value) cliError(`Option ${flag} requires a non-empty value.`);
       if (flag === "--main") options.main = value;
       else if (flag === "--init") options.init = value;
       else if (flag === "--step") options.step = value;
@@ -106,17 +107,12 @@ function parseArgs(argv: string[]): ParsedCommand {
     cliError(`Unexpected extra arguments: ${positional.slice(1).join(" ")}`);
   }
   options.input = positional[0];
+  if (first === "check" && options.out !== undefined) cliError("--out is not supported by check.");
   if (first === "compile" && (!options.out || options.out.length === 0)) {
     cliError(`compile requires --out <out.ir.json>.\n${usage()}`);
   }
   if (first === "generate" && (!options.out || options.out.length === 0)) {
     cliError(`generate requires --out <directory>.\n${usage()}`);
-  }
-  if (first === "generate" && options.testOut !== undefined && options.testOut.length === 0) {
-    cliError("--test-out requires a non-empty directory.");
-  }
-  if (first === "generate" && options.swiftModule !== undefined && options.swiftModule.length === 0) {
-    cliError("--swift-module requires a non-empty module name.");
   }
   if (first === "generate" && options.target !== "swift") {
     cliError('generate currently requires --target swift.');

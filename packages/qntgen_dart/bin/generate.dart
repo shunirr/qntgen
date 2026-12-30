@@ -6,6 +6,10 @@ import 'package:path/path.dart' as path;
 import 'package:qntgen_dart/qntgen_dart.dart';
 
 Future<void> main(List<String> arguments) async {
+  exitCode = await runGenerator(arguments, stderr);
+}
+
+Future<int> runGenerator(List<String> arguments, StringSink errors) async {
   final parser = ArgParser()
     ..addOption('ir', help: 'Portable Model IR JSON input path.')
     ..addOption('out', help: 'Output directory for production Dart code.')
@@ -31,17 +35,29 @@ Future<void> main(List<String> arguments) async {
         irPath.isEmpty ||
         outputPath == null ||
         outputPath.isEmpty) {
-      stderr.writeln(
+      errors.writeln(
         'Usage: dart run qntgen_dart:generate --ir <path> --out <dir> '
         '[--test-out <dir>] [--package-name <name>] [--allow-uncovered]',
       );
-      exitCode = 64;
-      return;
+      return 64;
     }
 
-    final ir = const IrLoader().loadFile(irPath);
     final testPath = options['test-out'] as String?;
-    final includeMbt = testPath != null && testPath.isNotEmpty;
+    if (options.rest.isNotEmpty) {
+      throw FormatException('Unexpected arguments: ${options.rest.join(' ')}');
+    }
+    if (testPath != null && testPath.isEmpty) {
+      throw const FormatException('--test-out requires a non-empty directory.');
+    }
+    if (testPath == null &&
+        (options.wasParsed('package-name') ||
+            options.wasParsed('allow-uncovered'))) {
+      throw const FormatException(
+        '--package-name and --allow-uncovered require --test-out.',
+      );
+    }
+    final ir = const IrLoader().loadFile(irPath);
+    final includeMbt = testPath != null;
     final outputDirectory = path.normalize(path.absolute(outputPath));
     final testDirectory = includeMbt
         ? path.normalize(path.absolute(testPath))
@@ -71,8 +87,9 @@ Future<void> main(List<String> arguments) async {
       destinations[path.join(targetDirectory, entry.key)] = entry.value;
     }
     await _writeAtomically(destinations);
+    return 0;
   } on IrValidationException catch (error) {
-    stderr.writeln(
+    errors.writeln(
       jsonEncode({
         'error': 'ir_validation',
         'code': error.code,
@@ -80,9 +97,9 @@ Future<void> main(List<String> arguments) async {
         'message': error.message,
       }),
     );
-    exitCode = 2;
+    return 2;
   } on IdentifierCollisionException catch (error) {
-    stderr.writeln(
+    errors.writeln(
       jsonEncode({
         'error': 'identifier_collision',
         'scope': error.scope,
@@ -92,16 +109,16 @@ Future<void> main(List<String> arguments) async {
         'message': error.toString(),
       }),
     );
-    exitCode = 2;
+    return 2;
   } on FormatException catch (error) {
-    stderr.writeln('Invalid command line: ${error.message}');
-    exitCode = 64;
+    errors.writeln('Invalid command line: ${error.message}');
+    return 64;
   } on FileSystemException catch (error) {
-    stderr.writeln('File error: ${error.message}');
-    exitCode = 1;
+    errors.writeln('File error: ${error.message}');
+    return 1;
   } catch (error) {
-    stderr.writeln('Generation failed: $error');
-    exitCode = 1;
+    errors.writeln('Generation failed: $error');
+    return 1;
   }
 }
 

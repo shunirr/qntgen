@@ -231,7 +231,7 @@ final RegExp _decimalPattern = RegExp(r'^(0|-?[1-9][0-9]*)$');
 /// Strictly decodes a decoded-JSON structure into an [ItfValue].
 ///
 /// Throws [ItfDecodeException] for anything outside the supported encoding.
-ItfValue decodeItfValue(Object? json) {
+ItfValue decodeItfValue(Object? json, {bool pickPayload = false}) {
   if (json == null) {
     throw const ItfDecodeException('null is not a supported ITF value');
   }
@@ -269,10 +269,15 @@ ItfValue decodeItfValue(Object? json) {
       );
     }
     // ITF reserves the "tag" key for variants; records must not use it.
-    if (json.containsKey('tag')) {
-      return _decodeVariantObject(json);
+    if (json.containsKey('tag') &&
+        (!pickPayload ||
+            (json.length == 2 &&
+                json.containsKey('value') &&
+                json['tag'] is String &&
+                (json['tag'] as String).isNotEmpty))) {
+      return _decodeVariantObject(json, pickPayload);
     }
-    return _decodeRecord(json);
+    return _decodeRecord(json, pickPayload);
   }
   throw ItfDecodeException(
     'unsupported JSON value of type ${json.runtimeType}',
@@ -315,7 +320,7 @@ ItfUnit _decodeTup(Map<Object?, Object?> json) {
   );
 }
 
-ItfVariant _decodeVariantObject(Map<Object?, Object?> json) {
+ItfVariant _decodeVariantObject(Map<Object?, Object?> json, bool pickPayload) {
   if (json.length != 2 || !json.containsKey('value')) {
     throw ItfDecodeException(
       'malformed variant: expected exactly {"tag": ..., "value": ...}, '
@@ -330,10 +335,13 @@ ItfVariant _decodeVariantObject(Map<Object?, Object?> json) {
       'got ${_preview(tag)}',
     );
   }
-  return ItfVariant(tag, decodeItfValue(json['value']));
+  return ItfVariant(
+    tag,
+    decodeItfValue(json['value'], pickPayload: pickPayload),
+  );
 }
 
-ItfRecord _decodeRecord(Map<Object?, Object?> json) {
+ItfRecord _decodeRecord(Map<Object?, Object?> json, bool pickPayload) {
   if (json.isEmpty) {
     throw const ItfDecodeException(
       'malformed record: Quint records have at least one field (got {})',
@@ -348,7 +356,7 @@ ItfRecord _decodeRecord(Map<Object?, Object?> json) {
         'got ${_preview(key)}',
       );
     }
-    fields[key] = decodeItfValue(entry.value);
+    fields[key] = decodeItfValue(entry.value, pickPayload: pickPayload);
   }
   return ItfRecord(fields);
 }

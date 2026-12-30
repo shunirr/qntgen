@@ -7,3 +7,4 @@ dist/
 _apalache-out/
 *.quint-ir.json
 .DS_Store
+.qntgen-test-runner-*/

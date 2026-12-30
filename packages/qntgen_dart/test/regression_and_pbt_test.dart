@@ -19,7 +19,29 @@ import 'dart:math';
 import 'package:qntgen_dart/qntgen_dart.dart';
 import 'package:test/test.dart';
 
+import '../bin/generate.dart' as cli;
+
 void main() {
+  test('CLI rejects misplaced arguments before loading IR', () async {
+    for (final arguments in [
+      ['unexpected'],
+      ['--allow-uncovered'],
+      ['--test-out='],
+      ['--package-name', 'example'],
+    ]) {
+      final errors = StringBuffer();
+      final status = await cli.runGenerator([
+        '--ir',
+        'missing.json',
+        '--out',
+        'out',
+        ...arguments,
+      ], errors);
+      expect(status, 64, reason: arguments.toString());
+      expect(errors.toString(), startsWith('Invalid command line:'));
+    }
+  });
+
   group('regression: generated Dart compiles, analyzes and evaluates', () {
     test(
       'nested same-ID let and let named state/event compile and evaluate',
@@ -139,9 +161,11 @@ void main() {
       );
     });
 
-    test('E2E variant action parameter decodes through Quint MBT', () async {
-      await _runVariantActionParameterE2e();
-    });
+    test(
+      'E2E variant action parameter decodes through Quint MBT',
+      _runVariantActionParameterE2e,
+      timeout: const Timeout(Duration(minutes: 15)),
+    );
 
     test(
       'recursive named variant type compiles and runs with includeMbt',
@@ -610,19 +634,26 @@ Future<void> _runVariantActionParameterE2e() async {
   try {
     final spec = File('${temporary.path}/variant_param.qnt')
       ..writeAsStringSync('''module variant_param {
+  type Input = { tag: int }
+  type Pair = { tag: str, value: int }
   type Choice = Idle | Amount(int)
   var choice: Choice
 
   action init = choice' = Idle
 
-  action applyChoice(c: Choice): bool = choice' = c
+  action applyChoice(c: Choice, input: Input, pair: Pair): bool = all {
+    input.tag == pair.value,
+    choice' = c,
+  }
 
   action reset = choice' = Idle
 
   action step = any {
     {
       nondet c = oneOf(Set(Idle, Amount(1), Amount(2)))
-      applyChoice(c)
+      nondet input = oneOf(Set({ tag: 1 }))
+      nondet pair = oneOf(Set({ tag: "Some", value: 1 }))
+      applyChoice(c, input, pair)
     },
     reset,
   }

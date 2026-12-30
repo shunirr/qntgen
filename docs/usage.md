@@ -358,7 +358,10 @@ and generated values can cross Swift 6 concurrency boundaries. Generated hash
 values follow the same byte-exact string equality as `==`.
 
 The generated XCTest requires at least one `.json` trace and checks the initial
-state, every transition, and action coverage. Generate traces with the official
+state, every transition, and action coverage. The campaign must replay at least
+one transition, including when action coverage is relaxed. Trace metadata,
+field names, nondeterministic picks, and ITF value encodings are validated
+before a trace can pass. Generate traces with the official
 Quint simulator, then run `QUINT_MBT_TRACE_DIR=build/traces swift test`. When
 there are multiple model entries, set `QUINT_MBT_TRACE_DIR_<MODEL>` for a
 model-specific trace directory. Models with many always-enabled transitions may
